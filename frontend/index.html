@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Attack Detector - Admin Portal</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- Login Page -->
+<div id="loginPage" class="login-wrapper">
+    <div class="login-box glass">
+        <h1>🔐 Antigravity Shield</h1>
+        <p>Premium Security Admin Portaliga xush kelibsiz</p>
+        <form id="loginForm">
+            <input type="text" id="username" placeholder="Username" required autocomplete="off">
+            <input type="password" id="password" placeholder="Password" required>
+            <button type="submit">Humo Portaliga Kirish</button>
+        </form>
+    </div>
+</div>
+
+<!-- Dashboard Page -->
+<div id="dashboardPage" class="hidden">
+    <nav class="navbar glass">
+        <h2>🛡️ Antigravity Xavfsizlik Markazi</h2>
+        <div class="nav-links">
+            <button class="outline active" id="tabDashboard">Tahliliy Dashboard</button>
+            <button class="outline" id="tabBlacklist">Qora Ro'yxat</button>
+            <button class="outline" id="tabAdmins">Adminlar</button>
+            <button class="outline" id="tabSettings">Sozlamalar</button>
+            <button class="outline danger" id="btnLogout">Tizimdan chiqish</button>
+        </div>
+    </nav>
+    
+    <div class="container" id="viewDashboard">
+        <div class="stats-grid">
+            <div class="stat-card glass">
+                <div class="stat-title">Bugungi Hujumlar</div>
+                <div class="stat-value text-danger" id="statFailed">0</div>
+            </div>
+            <div class="stat-card glass">
+                <div class="stat-title">Jami Urinishlar (24H)</div>
+                <div class="stat-value text-accent" id="statTotal">0</div>
+            </div>
+            <div class="stat-card glass">
+                <div class="stat-title">Bloklangan Tarmoqlar</div>
+                <div class="stat-value text-danger" id="statBlocked">0</div>
+            </div>
+        </div>
+
+        <div class="panel glass">
+            <div class="panel-header">
+                <div class="panel-title">📡 Jonli Trafik Loglari</div>
+                <button class="outline" id="btnRefreshLogs" style="width: auto; padding: 6px 12px; font-size: 13px;">🔄 Yangilash</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Vaqt</th>
+                        <th>IP Manzil</th>
+                        <th>Harakat (Username)</th>
+                        <th>Natija</th>
+                    </tr>
+                </thead>
+                <tbody id="logsTableBody">
+                    <!-- Data here -->
+                </tbody>
+            </table>
+            <div style="display:flex; justify-content:space-between; margin-top:20px;">
+                <button class="outline" style="width:auto" id="btnPrevPage">⬅️ Oldingi</button>
+                <span id="pageIndicator" style="align-self:center; font-size: 14px; font-weight: 600">Sahifa: 1 / 1</span>
+                <button class="outline" style="width:auto" id="btnNextPage">Keyingi ➡️</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Blacklist View -->
+    <div class="container hidden" id="viewBlacklist">
+        <div class="panel glass">
+            <div class="panel-header">
+                <div class="panel-title">🚫 Bloklangan Tarmoqlar Muxit</div>
+                <button class="outline" id="btnBlockNew" style="width: auto; padding: 6px 12px; font-size: 13px;">+ IP-ni Qo'lda Bloklash</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>IP Manzil</th>
+                        <th>Bloklanish Sababi</th>
+                        <th>Vaqt</th>
+                        <th>Amal</th>
+                    </tr>
+                </thead>
+                <tbody id="blacklistTableBody">
+                    <!-- Data here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Admins View -->
+    <div class="container hidden" id="viewAdmins">
+        <div class="panel glass" style="max-width: 600px; margin: 0 auto">
+            <div class="panel-header">
+                <div class="panel-title">👥 Tizim Administratorlari</div>
+            </div>
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Foydalanuvchi nomi</th></tr>
+                </thead>
+                <tbody id="adminsTableBody"></tbody>
+            </table>
+            
+            <form id="addAdminForm" style="margin-top:30px">
+                <h3 style="margin-bottom: 15px; font-size:16px;">Yangi Admin Qo'shish</h3>
+                <input type="text" id="newAdminUser" placeholder="Yangi Username" required autocomplete="off">
+                <input type="password" id="newAdminPass" placeholder="Maxfiy Parol" required>
+                <button type="submit">Admin qo'shish</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Settings View -->
+    <div class="container hidden" id="viewSettings">
+        <div class="panel glass" style="max-width:500px; margin: 0 auto">
+            <div class="panel-header">
+                <div class="panel-title">⚙️ Xavfsizlik Sozlamalari</div>
+            </div>
+            <form id="settingsForm">
+                <label style="display:block; margin-bottom:5px; font-size:13px; color:var(--text-secondary)">Limit (Threshold): xato urinishlar normasi</label>
+                <input type="number" id="setThreshold" required>
+                
+                <label style="display:block; margin-bottom:5px; font-size:13px; color:var(--text-secondary)">Telegram Bot Token (ixtiyoriy):</label>
+                <input type="text" id="setBotToken" placeholder="Masalan: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11">
+                
+                <label style="display:block; margin-bottom:5px; font-size:13px; color:var(--text-secondary)">Telegram Chat ID (ixtiyoriy):</label>
+                <input type="text" id="setChatId" placeholder="Masalan: -1001234567 yoki chat id">
+                
+                <button type="submit" style="margin-top:20px;">Sozlamalarni Saqlash</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

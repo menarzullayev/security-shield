@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    container_name: login_detector_backend
+    ports:
+      - "8000:8000"
+    restart: always
+    volumes:
+      - ./backend_data:/app
+
+  frontend:
+    image: nginx:alpine
+    container_name: login_detector_frontend
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html
+    restart: always
+    depends_on:
+      - backend

@@ -1,0 +1,116 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+from sqlalchemy import func
+from typing import List, Optional
+from datetime import datetime, timezone
+import math
+
+from . import models, schemas, crud, security
+from .database import get_db
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
+
+def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        from jose import jwt, JWTError
+        payload = jwt.decode(token, security.SECRET_KEY, algorithms=[security.ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise credentials_exception
+    except Exception:
+        raise credentials_exception
+    
+    admin_user = crud.get_admin_by_username(db, username=username)
+    if admin_user is None:
+        raise credentials_exception
+    return admin_user
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+@router.get("/stats")
+def get_stats(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    total_logs = db.query(models.LoginLog).filter(models.LoginLog.timestamp >= today).count()
+    failed_logs = db.query(models.LoginLog).filter(models.LoginLog.timestamp >= today, models.LoginLog.status == "failed").count()
+    blocked_ips = db.query(models.Blacklist).count()
+    
+    return {
+        "today_total_logs": total_logs,
+        "today_failed_logs": failed_logs,
+        "total_blocked_ips": blocked_ips,
+        "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT))
+    }
+
+@router.get("/logs")
+def get_logs(page: int = 1, limit: int = 50, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    logs_query = db.query(models.LoginLog).order_by(models.LoginLog.timestamp.desc())
+    total = logs_query.count()
+    logs = logs_query.offset((page - 1) * limit).limit(limit).all()
+    
+    return {
+        "total": total,
+        "page": page,
+        "pages": math.ceil(total / limit) if total > 0 else 1,
+        "data": logs
+    }
+
+@router.get("/blacklist")
+def get_blacklist(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    blacklist = db.query(models.Blacklist).order_by(models.Blacklist.created_at.desc()).all()
+    return blacklist
+
+@router.delete("/blacklist/{ip_address}")
+def unblock_ip(ip_address: str, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    entry = db.query(models.Blacklist).filter(models.Blacklist.ip_address == ip_address).first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="IP not found in blacklist")
+    db.delete(entry)
+    crud.reset_failed_attempts(db, ip_address)
+    db.commit()
+    return {"detail": "IP unblocked successfully"}
+
+@router.post("/blacklist/{ip_address}")
+def block_ip_manual(ip_address: str, reason: str = "Manual Admin Block", db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    entry = db.query(models.Blacklist).filter(models.Blacklist.ip_address == ip_address).first()
+    if entry:
+        raise HTTPException(status_code=400, detail="IP already blacklisted")
+    blacklist_obj = models.Blacklist(ip_address=ip_address, reason=reason)
+    db.add(blacklist_obj)
+    db.commit()
+    return {"detail": "IP custom blocked successfully"}
+
+@router.get("/settings")
+def get_current_settings(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    return {
+        "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT)),
+        "telegram_bot_token": crud.get_setting(db, "telegram_bot_token", ""),
+        "telegram_chat_id": crud.get_setting(db, "telegram_chat_id", "")
+    }
+
+@router.put("/settings")
+def update_settings(settings: schemas.SettingsUpdate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    if settings.threshold is not None:
+        crud.set_setting(db, "threshold", str(settings.threshold))
+    if settings.telegram_bot_token is not None:
+        crud.set_setting(db, "telegram_bot_token", settings.telegram_bot_token)
+    if settings.telegram_chat_id is not None:
+        crud.set_setting(db, "telegram_chat_id", settings.telegram_chat_id)
+    return {"detail": "Settings updated"}
+
+@router.get("/users")
+def get_admins(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    admins = crud.get_all_admins(db)
+    return [{"id": a.id, "username": a.username} for a in admins]
+
+@router.post("/users")
+def add_admin(admin_data: schemas.AdminCreate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    if crud.get_admin_by_username(db, admin_data.username):
+        raise HTTPException(status_code=400, detail="Username already exists")
+    crud.create_admin(db, admin_data.username, admin_data.password)
+    return {"detail": "Admin added successfully"}

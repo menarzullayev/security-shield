@@ -1,0 +1,19 @@
+from pydantic import BaseModel
+from typing import Optional
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+class AdminCreate(BaseModel):
+    username: str
+    password: str
+    
+class SettingsUpdate(BaseModel):
+    threshold: Optional[int] = None
+    telegram_bot_token: Optional[str] = None
+    telegram_chat_id: Optional[str] = None
