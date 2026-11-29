@@ -6,6 +6,8 @@ from typing import List, Optional
 from datetime import datetime, timezone
 import math
 
+import jwt
+
 from . import models, schemas, crud, security
 from .database import get_db
 
@@ -18,7 +20,6 @@ def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        from jose import jwt, JWTError
         payload = jwt.decode(token, security.SECRET_KEY, algorithms=[security.ALGORITHM])
         username: str = payload.get("sub")
         if username is None:
