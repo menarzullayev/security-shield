@@ -113,5 +113,7 @@ def get_admins(db: Session = Depends(get_db), current_admin: models.Admin = Depe
 def add_admin(admin_data: schemas.AdminCreate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
     if crud.get_admin_by_username(db, admin_data.username):
         raise HTTPException(status_code=400, detail="Username already exists")
+    if security.password_too_long(admin_data.password):
+        raise HTTPException(status_code=422, detail=f"Password must be at most {security.MAX_PASSWORD_BYTES} bytes")
     crud.create_admin(db, admin_data.username, admin_data.password)
     return {"detail": "Admin added successfully"}

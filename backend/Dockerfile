@@ -15,6 +15,5 @@ COPY . .
 
 # Initialize DB on start
 RUN alembic upgrade head || true
-RUN python create_admin.py || true
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
