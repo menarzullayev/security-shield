@@ -8,8 +8,6 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from app.database import SessionLocal
 from app import crud, security
 
-MIN_PASSWORD_CHARS = 12
-
 
 def read_password() -> str:
     password = os.getenv("ADMIN_PASSWORD")
@@ -19,10 +17,9 @@ def read_password() -> str:
         password = getpass.getpass("Password for 'admin': ")
         if getpass.getpass("Repeat password: ") != password:
             sys.exit("Passwords do not match")
-    if len(password.strip()) < MIN_PASSWORD_CHARS:
-        sys.exit(f"Password must be at least {MIN_PASSWORD_CHARS} characters")
-    if security.password_too_long(password):
-        sys.exit(f"Password must be at most {security.MAX_PASSWORD_BYTES} bytes")
+    problem = security.password_problem(password)
+    if problem:
+        sys.exit(problem)
     return password
 
 

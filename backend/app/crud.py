@@ -33,6 +33,10 @@ def create_admin(db: Session, username: str, password: str):
     db.refresh(admin)
     return admin
 
+def set_admin_password(db: Session, admin: models.Admin, password: str):
+    admin.hashed_password = security.get_password_hash(password)
+    db.commit()
+
 def create_login_log(db: Session, ip_address: str, username: str, status: str, user_agent: str):
     log = models.LoginLog(ip_address=ip_address, username=username, status=status, user_agent=user_agent)
     db.add(log)

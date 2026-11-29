@@ -1,0 +1,25 @@
+# Secrets
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key
+
+# Databases and logs
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.log
+**/*.log.*
+
+# Virtual environments and caches
+**/venv
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+
+tests

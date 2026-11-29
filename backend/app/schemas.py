@@ -13,6 +13,10 @@ class AdminCreate(BaseModel):
     username: str
     password: str
     
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
 class SettingsUpdate(BaseModel):
     threshold: Optional[int] = None
     telegram_bot_token: Optional[str] = None

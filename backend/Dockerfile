@@ -13,7 +13,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY . .
 
-# Initialize DB on start
-RUN alembic upgrade head || true
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Migrate on start, when the data directory is mounted.
+# --no-proxy-headers: only the app decides, from TRUSTED_PROXIES, whether to believe X-Forwarded-For.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers"]

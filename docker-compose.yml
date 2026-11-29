@@ -9,8 +9,13 @@ services:
     restart: always
     environment:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is not set, see .env.example}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      DATABASE_URL: sqlite:////data/sql_app.db
+      LOG_FILE: /data/app.log
     volumes:
-      - ./backend_data:/app
+      # Data only. The code comes from the image, so a rebuild takes effect.
+      - ./backend_data:/data
 
   frontend:
     image: nginx:alpine

@@ -2,36 +2,29 @@ from fastapi import FastAPI, Depends, HTTPException, Request, status, Background
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 import logging
+import os
 
-from . import models, schemas, crud, security, bot, admin
+from . import models, schemas, crud, security, bot, admin, network
 from .database import engine, get_db
+from .guard import check_blacklist, record_failed_attempt
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", filename="app.log")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", filename=os.getenv("LOG_FILE", "app.log"))
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Login Attack Detector API")
 
 app.include_router(admin.router)
 
+# The API takes bearer tokens, not cookies, so no origin needs credentialed requests.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=network.load_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
-def get_client_ip(request: Request):
-    if request.headers.get("X-Forwarded-For"):
-        return request.headers.get("X-Forwarded-For").split(",")[0]
-    return request.client.host
-
-def check_blacklist(request: Request, db: Session = Depends(get_db)):
-    ip_address = get_client_ip(request)
-    if crud.is_ip_blacklisted(db, ip_address):
-        logger.warning(f"Blocked IP attempted access: {ip_address}")
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="IP address is permanently or temporarily blocked")
-    return ip_address
+app.state.trusted_proxies = network.load_trusted_proxies()
 
 @app.post("/api/login", response_model=schemas.Token)
 def login(login_data: schemas.LoginRequest, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db), ip_address: str = Depends(check_blacklist)):
@@ -39,12 +32,9 @@ def login(login_data: schemas.LoginRequest, request: Request, background_tasks: 
     user_agent = request.headers.get("user-agent", "Unknown")
     
     if not admin or not security.verify_password(login_data.password, admin.hashed_password):
-        crud.create_login_log(db, ip_address, login_data.username, "failed", user_agent)
-        is_blocked = crud.check_and_blacklist_ip(db, ip_address)
-        if is_blocked:
-            logger.critical(f"IP BLOCKED due to brute-force: {ip_address}")
-            threshold = int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT))
-            background_tasks.add_task(bot.send_telegram_alert, ip_address, threshold)
+        blocked_at = record_failed_attempt(db, ip_address, login_data.username, user_agent)
+        if blocked_at is not None:
+            background_tasks.add_task(bot.send_telegram_alert, ip_address, blocked_at)
         raise HTTPException(status_code=401, detail="Incorrect username or password")
 
     crud.create_login_log(db, ip_address, login_data.username, "success", user_agent)

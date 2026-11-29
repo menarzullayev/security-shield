@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -8,8 +9,9 @@ import math
 
 import jwt
 
-from . import models, schemas, crud, security
+from . import models, schemas, crud, security, bot
 from .database import get_db
+from .guard import check_blacklist, record_failed_attempt
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
@@ -31,6 +33,12 @@ def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends
     if admin_user is None:
         raise credentials_exception
     return admin_user
+
+def require_acceptable_password(password: str) -> None:
+    # Checked here, not in the schema: a schema error would echo the password back.
+    problem = security.password_problem(password)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -113,7 +121,26 @@ def get_admins(db: Session = Depends(get_db), current_admin: models.Admin = Depe
 def add_admin(admin_data: schemas.AdminCreate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
     if crud.get_admin_by_username(db, admin_data.username):
         raise HTTPException(status_code=400, detail="Username already exists")
-    if security.password_too_long(admin_data.password):
-        raise HTTPException(status_code=422, detail=f"Password must be at most {security.MAX_PASSWORD_BYTES} bytes")
+    require_acceptable_password(admin_data.password)
     crud.create_admin(db, admin_data.username, admin_data.password)
     return {"detail": "Admin added successfully"}
+
+@router.put("/password")
+def change_own_password(change: schemas.PasswordChange, request: Request, background_tasks: BackgroundTasks,
+                        db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin),
+                        ip_address: str = Depends(check_blacklist)):
+    if not security.verify_password(change.current_password, current_admin.hashed_password):
+        # A stolen token must not allow unlimited guesses at the password.
+        blocked_at = record_failed_attempt(db, ip_address, current_admin.username,
+                                           request.headers.get("user-agent", "Unknown"))
+        if blocked_at is not None:
+            background_tasks.add_task(bot.send_telegram_alert, ip_address, blocked_at)
+        # Not 401: the token is fine, and the panel logs out on 401.
+        # Returned rather than raised, so that the background alert still runs.
+        return JSONResponse(status_code=400, content={"detail": "Current password is incorrect"},
+                            background=background_tasks)
+    require_acceptable_password(change.new_password)
+    if change.new_password == change.current_password:
+        raise HTTPException(status_code=422, detail="New password must differ from the current one")
+    crud.set_admin_password(db, current_admin, change.new_password)
+    return {"detail": "Password changed"}
