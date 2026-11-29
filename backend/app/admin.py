@@ -119,6 +119,8 @@ def get_admins(db: Session = Depends(get_db), current_admin: models.Admin = Depe
 
 @router.post("/users")
 def add_admin(admin_data: schemas.AdminCreate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+    if not admin_data.username.strip() or len(admin_data.username) > schemas.MAX_USERNAME_CHARS:
+        raise HTTPException(status_code=422, detail=f"Username must be 1 to {schemas.MAX_USERNAME_CHARS} characters")
     if crud.get_admin_by_username(db, admin_data.username):
         raise HTTPException(status_code=400, detail="Username already exists")
     require_acceptable_password(admin_data.password)

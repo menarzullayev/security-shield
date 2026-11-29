@@ -28,6 +28,23 @@ function showToast(msg) {
     setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
 }
 
+// Table builders. Everything from the API is set as text, never parsed as HTML or script:
+// usernames reach these tables from unauthenticated login attempts.
+function addCell(row, content, style = '') {
+    const td = document.createElement('td');
+    if (style) td.style.cssText = style;
+    if (content instanceof Node) td.appendChild(content);
+    else td.textContent = content;
+    row.appendChild(td);
+}
+
+function makeElement(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
 // Authentication Check
 function checkAuth() {
     if (token) {
@@ -131,19 +148,17 @@ async function fetchDashboardData() {
     if(logsRes.ok) {
         const logsData = await logsRes.json();
         const tbody = document.getElementById('logsTableBody');
-        tbody.innerHTML = '';
+        tbody.replaceChildren();
         logsData.data.forEach(log => {
             const tr = document.createElement('tr');
             const d = new Date(log.timestamp).toLocaleString();
             const isSuccess = log.status === 'success';
             const badgeClass = isSuccess ? 'success' : 'failed';
             const badgeText = isSuccess ? 'Muvaffaqiyatli' : 'Rad etildi';
-            tr.innerHTML = `
-                <td style="color: var(--text-secondary)">${d}</td>
-                <td style="font-family: monospace; font-size:13px; color: ${isSuccess ? 'var(--text-primary)' : 'var(--danger)'}">${log.ip_address}</td>
-                <td style="font-weight: 500">${log.username || 'N/A'}</td>
-                <td><span class="badge ${badgeClass}">${badgeText}</span></td>
-            `;
+            addCell(tr, d, 'color: var(--text-secondary)');
+            addCell(tr, log.ip_address, `font-family: monospace; font-size:13px; color: ${isSuccess ? 'var(--text-primary)' : 'var(--danger)'}`);
+            addCell(tr, log.username || 'N/A', 'font-weight: 500');
+            addCell(tr, makeElement('span', `badge ${badgeClass}`, badgeText));
             tbody.appendChild(tr);
         });
         document.getElementById('pageIndicator').textContent = `Sahifa: ${logsData.page} / ${logsData.pages || 1}`;
@@ -155,16 +170,17 @@ async function fetchBlacklist() {
     if(res.ok) {
         const bl = await res.json();
         const tbody = document.getElementById('blacklistTableBody');
-        tbody.innerHTML = '';
+        tbody.replaceChildren();
         bl.forEach(b => {
             const tr = document.createElement('tr');
             const d = new Date(b.created_at).toLocaleString();
-            tr.innerHTML = `
-                <td style="font-family: monospace; font-size: 13px; color: var(--danger)">${b.ip_address}</td>
-                <td>${b.reason}</td>
-                <td style="color: var(--text-secondary)">${d}</td>
-                <td><button class="outline danger" onclick="unblockIp('${b.ip_address}')" style="padding: 4px 8px; font-size:12px;">Blokdan Olish</button></td>
-            `;
+            addCell(tr, b.ip_address, 'font-family: monospace; font-size: 13px; color: var(--danger)');
+            addCell(tr, b.reason);
+            addCell(tr, d, 'color: var(--text-secondary)');
+            const unblock = makeElement('button', 'outline danger', 'Blokdan Olish');
+            unblock.style.cssText = 'padding: 4px 8px; font-size:12px;';
+            unblock.addEventListener('click', () => unblockIp(b.ip_address));
+            addCell(tr, unblock);
             tbody.appendChild(tr);
         });
     }
@@ -206,10 +222,11 @@ async function fetchAdmins() {
     if(res.ok) {
         const data = await res.json();
         const tbody = document.getElementById('adminsTableBody');
-        tbody.innerHTML = '';
+        tbody.replaceChildren();
         data.forEach(user => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${user.id}</td><td style="font-weight:bold">${user.username}</td>`;
+            addCell(tr, user.id);
+            addCell(tr, user.username, 'font-weight:bold');
             tbody.appendChild(tr);
         });
     }
@@ -237,9 +254,9 @@ document.getElementById('addAdminForm').addEventListener('submit', async (e) => 
 });
 
 // Global actions
-window.unblockIp = async function(ip) {
+async function unblockIp(ip) {
     if(!confirm(`${ip} ni blokdan chiqarasizmi? (Bunda uning eski xatolari ham kechiriladi)`)) return;
-    const res = await fetchWithAuth(`blacklist/${ip}`, { method: 'DELETE' });
+    const res = await fetchWithAuth(`blacklist/${encodeURIComponent(ip)}`, { method: 'DELETE' });
     if(res.ok) {
         showToast("IP Blokdan chiqarildi!");
         fetchBlacklist();
@@ -250,7 +267,7 @@ window.unblockIp = async function(ip) {
 document.getElementById('btnBlockNew').addEventListener('click', async () => {
     const ip = prompt("Qora ro'yxatga olib kelinadigan IP manzilni kiriting:");
     if(ip) {
-        const res = await fetchWithAuth(`blacklist/${ip}?reason=Manual+Block`, { method: 'POST' });
+        const res = await fetchWithAuth(`blacklist/${encodeURIComponent(ip)}?reason=Manual+Block`, { method: 'POST' });
         if(res.ok) {
             showToast("IP muvaffaqiyatli bloklandi!");
             fetchBlacklist();

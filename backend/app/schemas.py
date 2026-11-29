@@ -1,6 +1,8 @@
 from pydantic import BaseModel
 from typing import Optional
 
+MAX_USERNAME_CHARS = 64
+
 class LoginRequest(BaseModel):
     username: str
     password: str
