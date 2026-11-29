@@ -7,7 +7,6 @@ COPY requirements.txt .
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
  && pip install --no-cache-dir -r requirements.txt \
- && pip install bcrypt==3.2.0 \
  && apt-get purge -y --auto-remove build-essential \
  && rm -rf /var/lib/apt/lists/*
 
