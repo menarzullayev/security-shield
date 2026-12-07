@@ -3,6 +3,7 @@
 The browser tests need `pip install playwright` and an installed Edge or Chrome (or
 `playwright install chromium`); without them they are reported as skipped.
 """
+
 import functools
 import json
 import logging
@@ -13,12 +14,11 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pytest
+from app import crud, models, schemas, security
+from app.database import get_db
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
-from app import crud, models, schemas, security
-from app.database import get_db
 
 FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
 
@@ -34,12 +34,18 @@ SINKS = {
 }
 
 
-@pytest.mark.parametrize("path", sorted(p for p in FRONTEND.rglob("*") if p.suffix in (".js", ".html")),
-                         ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path",
+    sorted(p for p in FRONTEND.rglob("*") if p.suffix in (".js", ".html")),
+    ids=lambda p: p.name,
+)
 @pytest.mark.parametrize("kind", SINKS)
 def test_frontend_has_no_unsafe_sink(path, kind):
-    found = [f"{n}: {line.strip()}" for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-             if re.search(SINKS[kind], line)]
+    found = [
+        f"{n}: {line.strip()}"
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(SINKS[kind], line)
+    ]
     assert not found, f"{kind} in {path.name}: {found}"
 
 
@@ -51,12 +57,23 @@ def test_request_paths_encode_the_address():
 # The panel in a real browser, with a hostile value in every field the API returns.
 
 FAKE_API = {
-    "stats": {"today_total_logs": MARKUP, "today_failed_logs": MARKUP, "total_blocked_ips": MARKUP, "threshold": 5},
-    "logs": {"total": 1, "page": MARKUP, "pages": MARKUP, "data": [
-        {"timestamp": MARKUP, "ip_address": MARKUP, "username": MARKUP, "status": MARKUP}]},
-    "blacklist": [{"ip_address": IN_HANDLER, "reason": MARKUP, "created_at": MARKUP},
-                  {"ip_address": MARKUP, "reason": IN_HANDLER, "created_at": MARKUP},
-                  {"ip_address": IN_PATH, "reason": "path", "created_at": MARKUP}],
+    "stats": {
+        "today_total_logs": MARKUP,
+        "today_failed_logs": MARKUP,
+        "total_blocked_ips": MARKUP,
+        "threshold": 5,
+    },
+    "logs": {
+        "total": 1,
+        "page": MARKUP,
+        "pages": MARKUP,
+        "data": [{"timestamp": MARKUP, "ip_address": MARKUP, "username": MARKUP, "status": MARKUP}],
+    },
+    "blacklist": [
+        {"ip_address": IN_HANDLER, "reason": MARKUP, "created_at": MARKUP},
+        {"ip_address": MARKUP, "reason": IN_HANDLER, "created_at": MARKUP},
+        {"ip_address": IN_PATH, "reason": "path", "created_at": MARKUP},
+    ],
     "users": [{"id": MARKUP, "username": MARKUP}],
 }
 
@@ -68,7 +85,9 @@ class _Quiet(SimpleHTTPRequestHandler):
 
 @pytest.fixture(scope="module")
 def panel_url():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(FRONTEND)))
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(_Quiet, directory=str(FRONTEND))
+    )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}/index.html"
     server.shutdown()
@@ -100,10 +119,16 @@ def test_panel_shows_hostile_values_as_text(browser, panel_url):
         request = route.request
         requests.append((request.method, request.url))
         name = urlsplit(request.url).path.removeprefix("/api/admin/")
-        route.fulfill(status=200, body=json.dumps(FAKE_API.get(name, {"detail": "ok"})),
-                      content_type="application/json",
-                      headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
-                               "Access-Control-Allow-Methods": "*"})
+        route.fulfill(
+            status=200,
+            body=json.dumps(FAKE_API.get(name, {"detail": "ok"})),
+            content_type="application/json",
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Methods": "*",
+            },
+        )
 
     # nothing may leave the browser for a real server on port 8000
     context.route("http://127.0.0.1:8000/**", api)
@@ -150,12 +175,15 @@ def test_panel_shows_hostile_values_as_text(browser, panel_url):
 
 # Username limits
 
+
 @pytest.fixture
 def api_app(tmp_path, monkeypatch):
     monkeypatch.setattr(logging, "basicConfig", lambda **kwargs: None)
     from app import main
 
-    engine = create_engine(f"sqlite:///{tmp_path / 't.db'}", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 't.db'}", connect_args={"check_same_thread": False}
+    )
     models.Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)
 
@@ -179,22 +207,29 @@ def logged(session):
 @pytest.mark.parametrize("username", ["a" * 65, "a" * 100_000, "r" * 65])
 def test_long_username_is_a_counted_failure_and_stored_short(api_app, username):
     http, session = api_app
-    response = http.post("/api/login", json={"username": username, "password": "current passphrase 1"})
+    response = http.post(
+        "/api/login", json={"username": username, "password": "current passphrase 1"}
+    )
     assert response.status_code == 401
     assert logged(session) == [(username[:64], "failed")]
 
 
 def test_unencodable_username_is_a_counted_failure(api_app):
     http, session = api_app
-    response = http.post("/api/login", content=b'{"username": "x\\ud800", "password": "y"}',
-                         headers={"Content-Type": "application/json"})
+    response = http.post(
+        "/api/login",
+        content=b'{"username": "x\\ud800", "password": "y"}',
+        headers={"Content-Type": "application/json"},
+    )
     assert response.status_code == 401
     assert logged(session) == [("x?", "failed")]
 
 
 def test_username_at_the_limit_can_log_in(api_app):
     http, _ = api_app
-    response = http.post("/api/login", json={"username": "r" * 64, "password": "current passphrase 1"})
+    response = http.post(
+        "/api/login", json={"username": "r" * 64, "password": "current passphrase 1"}
+    )
     assert response.status_code == 200
 
 
@@ -202,8 +237,11 @@ def test_username_at_the_limit_can_log_in(api_app):
 def test_new_admin_username_limits(api_app, username):
     http, session = api_app
     auth = {"Authorization": f"Bearer {security.create_access_token({'sub': 'r' * 64})}"}
-    response = http.post("/api/admin/users", headers=auth,
-                         json={"username": username, "password": "another passphrase 2"})
+    response = http.post(
+        "/api/admin/users",
+        headers=auth,
+        json={"username": username, "password": "another passphrase 2"},
+    )
     assert response.status_code == 422
     with session() as db:
         assert len(crud.get_all_admins(db)) == 1

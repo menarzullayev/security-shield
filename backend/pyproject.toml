@@ -1,7 +1,7 @@
 [project]
 name = "security-shield-backend"
 version = "0.1.0"
-requires-python = ">=3.14"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "fastapi==0.165.0",
     "uvicorn[standard]==0.55.0",
@@ -20,9 +20,64 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest",
+    "diff-cover==12.0.0",
     "httpx",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "security_shield"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["src", "app", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "S", "ASYNC", "RUF", "PT", "T20",
+    "DTZ", "TID",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# shortcut: dummy test credentials, docker compose and .env checks; keep while tests use them.
+"tests/**" = ["S101", "S105", "S106", "S107", "S603", "PT006", "PT018", "E501", "RUF005"]
+# shortcut: B008 is FastAPI's Depends() idiom in defaults; E501/E402/T201/DTZ005/RUF013/SIM117/
+# B904/F841/RUF005 are legacy findings of the app, fixed in later PRs (L3 move: PR2).
+"app/**" = ["B008", "E501", "E402", "T201", "S603", "S105", "DTZ005", "RUF013", "SIM117", "B904", "F841", "RUF005"]
+# shortcut: CLI scripts print to the terminal by design; B008 as app/**.
+"alembic/**" = ["E402"]
+"create_admin.py" = ["T201"]
+# shortcut: S105 is the published legacy password this script detects, not a secret in use.
+"reset_password.py" = ["T201", "B008", "S105"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["app", "tests", "alembic", "create_admin.py", "reset_password.py"]
+
+# shortcut: 219 legacy findings (untyped app, tests and migrations; 0007.6 temporary exception).
+# Remove per module while the L3 move (PR2) types them; src/security_shield stays strict.
+[[tool.mypy.overrides]]
+module = [
+    "app", "app.*", "conftest", "test_auth_tokens", "test_frontend_xss", "test_hardening",
+    "test_secrets", "alembic", "alembic.*", "env", "create_admin", "reset_password",
+]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+addopts = "-ra --import-mode=importlib --strict-markers"
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+omit = ["tests/*", ".venv/*"]

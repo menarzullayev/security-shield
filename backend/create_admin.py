@@ -1,12 +1,13 @@
 """Create the first admin. The password comes from ADMIN_PASSWORD or an interactive prompt."""
+
 import getpass
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-from app.database import SessionLocal
 from app import crud, security
+from app.database import SessionLocal
 
 
 def read_password() -> str:

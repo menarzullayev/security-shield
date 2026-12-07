@@ -1,4 +1,5 @@
 """Proxy trust, CORS, password rules and change, the reset script, and the deployment files."""
+
 import io
 import logging
 import os
@@ -8,13 +9,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 import reset_password
 from app import crud, models, network, passwords, security
 from app.database import get_db
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 BACKEND = Path(__file__).resolve().parent.parent
 ROOT = BACKEND.parent
@@ -41,7 +41,9 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(logging, "basicConfig", lambda **kwargs: None)  # no app.log in the tree
     from app import main
 
-    engine = create_engine(f"sqlite:///{tmp_path / 't.db'}", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 't.db'}", connect_args={"check_same_thread": False}
+    )
     models.Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)
 
@@ -73,10 +75,13 @@ def logged_ips(app):
 
 def fail_login(client, forwarded=None, password="wrong password!!"):
     headers = {"X-Forwarded-For": forwarded} if forwarded else {}
-    return client.post("/api/login", json={"username": "root", "password": password}, headers=headers)
+    return client.post(
+        "/api/login", json={"username": "root", "password": password}, headers=headers
+    )
 
 
 # X-Forwarded-For
+
 
 def test_header_is_ignored_when_no_proxy_is_configured(app):
     fail_login(http(app), forwarded="198.51.100.1")
@@ -101,19 +106,22 @@ def test_header_cannot_get_someone_else_blocked(app):
     assert fail_login(http(app, "198.51.100.77")).status_code == 401
 
 
-@pytest.mark.parametrize("peer, header, expected", [
-    ("10.0.0.2", ["198.51.100.1"], "198.51.100.1"),
-    ("10.0.0.2", ["6.6.6.6, 198.51.100.1"], "198.51.100.1"),            # client-supplied left part
-    ("10.0.0.2", ["6.6.6.6", "198.51.100.1"], "198.51.100.1"),          # repeated header lines
-    ("10.0.0.2", ["6.6.6.6, 198.51.100.1, 10.0.0.3"], "198.51.100.1"),  # two proxies
-    ("10.0.0.2", ["10.0.0.3"], "10.0.0.3"),
-    ("10.0.0.2", [], "10.0.0.2"),
-    ("10.0.0.2", ["not-an-address"], "10.0.0.2"),
-    ("10.0.0.2", ["6.6.6.6, junk, 10.0.0.3"], "10.0.0.3"),
-    ("::ffff:10.0.0.2", ["198.51.100.1"], "198.51.100.1"),
-    ("192.0.2.1", ["198.51.100.1"], "192.0.2.1"),
-    ("unknown", ["198.51.100.1"], "unknown"),
-])
+@pytest.mark.parametrize(
+    "peer, header, expected",
+    [
+        ("10.0.0.2", ["198.51.100.1"], "198.51.100.1"),
+        ("10.0.0.2", ["6.6.6.6, 198.51.100.1"], "198.51.100.1"),  # client-supplied left part
+        ("10.0.0.2", ["6.6.6.6", "198.51.100.1"], "198.51.100.1"),  # repeated header lines
+        ("10.0.0.2", ["6.6.6.6, 198.51.100.1, 10.0.0.3"], "198.51.100.1"),  # two proxies
+        ("10.0.0.2", ["10.0.0.3"], "10.0.0.3"),
+        ("10.0.0.2", [], "10.0.0.2"),
+        ("10.0.0.2", ["not-an-address"], "10.0.0.2"),
+        ("10.0.0.2", ["6.6.6.6, junk, 10.0.0.3"], "10.0.0.3"),
+        ("::ffff:10.0.0.2", ["198.51.100.1"], "198.51.100.1"),
+        ("192.0.2.1", ["198.51.100.1"], "192.0.2.1"),
+        ("unknown", ["198.51.100.1"], "unknown"),
+    ],
+)
 def test_client_ip(monkeypatch, peer, header, expected):
     assert network.client_ip(peer, header, proxies(monkeypatch, "10.0.0.0/24")) == expected
 
@@ -126,9 +134,20 @@ def test_unsafe_or_invalid_proxy_setting_is_refused(monkeypatch, value):
 
 # CORS
 
-@pytest.mark.parametrize("value", ["*", "null", "https://*.example.com", "example.com", "ftp://x.example.com",
-                                   "https://x.example.com/path", "https://user@x.example.com",
-                                   "http://localhost,*"])
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "*",
+        "null",
+        "https://*.example.com",
+        "example.com",
+        "ftp://x.example.com",
+        "https://x.example.com/path",
+        "https://user@x.example.com",
+        "http://localhost,*",
+    ],
+)
 def test_loose_cors_setting_is_refused(monkeypatch, value):
     monkeypatch.setenv("CORS_ALLOW_ORIGINS", value)
     with pytest.raises(RuntimeError, match="CORS_ALLOW_ORIGINS"):
@@ -153,8 +172,14 @@ get = c.get("/api/health", headers={{"Origin": {origin!r}}})
 print(pre.status_code, pre.headers.get("access-control-allow-origin"),
       get.headers.get("access-control-allow-origin"), get.headers.get("access-control-allow-credentials"))
 """
-    result = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, env=env, capture_output=True,
-                            text=True, timeout=60)
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     assert result.returncode == 0, result.stderr
     return result.stdout.split()
 
@@ -171,23 +196,31 @@ def test_listed_origin_is_allowed_without_credentials():
 
 # Password rules and change
 
+
 def auth():
     return {"Authorization": f"Bearer {security.create_access_token({'sub': 'root'})}"}
 
 
 def change(client, current, new):
-    return client.put("/api/admin/password", headers=auth(),
-                      json={"current_password": current, "new_password": new})
+    return client.put(
+        "/api/admin/password",
+        headers=auth(),
+        json={"current_password": current, "new_password": new},
+    )
 
 
 def stored_password_is(app, username, password):
     with app.state.sessions() as db:
-        return passwords.verify_password(password, crud.get_admin_by_username(db, username).hashed_password)
+        return passwords.verify_password(
+            password, crud.get_admin_by_username(db, username).hashed_password
+        )
 
 
 @pytest.mark.parametrize("password, problem", BAD_NEW)
 def test_new_admin_needs_an_acceptable_password(app, password, problem):
-    response = http(app).post("/api/admin/users", headers=auth(), json={"username": "two", "password": password})
+    response = http(app).post(
+        "/api/admin/users", headers=auth(), json={"username": "two", "password": password}
+    )
     assert response.status_code == 422
     assert problem in response.json()["detail"]
     with app.state.sessions() as db:
@@ -205,14 +238,19 @@ def test_change_needs_an_acceptable_new_password(app, password, problem):
 def test_password_change_works(app):
     client = http(app)
     assert change(client, CURRENT, NEW).status_code == 200
-    assert client.post("/api/login", json={"username": "root", "password": CURRENT}).status_code == 401
+    assert (
+        client.post("/api/login", json={"username": "root", "password": CURRENT}).status_code == 401
+    )
     assert client.post("/api/login", json={"username": "root", "password": NEW}).status_code == 200
 
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer junk"}])
 def test_change_needs_a_valid_token(app, headers):
-    response = http(app).put("/api/admin/password", headers=headers,
-                             json={"current_password": CURRENT, "new_password": NEW})
+    response = http(app).put(
+        "/api/admin/password",
+        headers=headers,
+        json={"current_password": CURRENT, "new_password": NEW},
+    )
     assert response.status_code == 401
     assert stored_password_is(app, "root", CURRENT)
 
@@ -254,14 +292,19 @@ def test_unencodable_password_is_rejected_not_crashing():
 
 # reset_password.py
 
+
 @pytest.fixture
 def database(tmp_path):
     path = tmp_path / "reset.db"
     db = sqlite3.connect(path)
-    db.execute("CREATE TABLE admins (id INTEGER PRIMARY KEY, username TEXT UNIQUE, hashed_password TEXT, is_active INT)")
+    db.execute(
+        "CREATE TABLE admins (id INTEGER PRIMARY KEY, username TEXT UNIQUE, hashed_password TEXT, is_active INT)"
+    )
     for name, password in [("admin", "admin123"), ("other", CURRENT)]:
-        db.execute("INSERT INTO admins (username, hashed_password, is_active) VALUES (?, ?, 1)",
-                   (name, passwords.get_password_hash(password)))
+        db.execute(
+            "INSERT INTO admins (username, hashed_password, is_active) VALUES (?, ?, 1)",
+            (name, passwords.get_password_hash(password)),
+        )
     db.commit()
     db.close()
     return path
@@ -278,7 +321,10 @@ def rows(path):
 def test_check_lists_default_passwords_and_changes_nothing(database, capsys):
     before = database.read_bytes()
     reset_password.main(["--db", str(database), "--check"])
-    assert capsys.readouterr().out.splitlines() == ["Admins using the published default password: 1", "  admin"]
+    assert capsys.readouterr().out.splitlines() == [
+        "Admins using the published default password: 1",
+        "  admin",
+    ]
     assert database.read_bytes() == before
 
 
@@ -304,14 +350,19 @@ def test_reset_changes_only_that_admins_hash(monkeypatch, database, capsys):
     assert NEW not in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("username, typed, terminal", [
-    ("admin", ["short", "short"], True),
-    ("admin", ["p" * 73, "p" * 73], True),
-    ("admin", [NEW, NEW + "x"], True),
-    ("admin", [NEW, NEW], False),
-    ("ghost", [NEW, NEW], True),
-])
-def test_reset_refuses_and_leaves_the_database_alone(monkeypatch, database, username, typed, terminal):
+@pytest.mark.parametrize(
+    "username, typed, terminal",
+    [
+        ("admin", ["short", "short"], True),
+        ("admin", ["p" * 73, "p" * 73], True),
+        ("admin", [NEW, NEW + "x"], True),
+        ("admin", [NEW, NEW], False),
+        ("ghost", [NEW, NEW], True),
+    ],
+)
+def test_reset_refuses_and_leaves_the_database_alone(
+    monkeypatch, database, username, typed, terminal
+):
     before = database.read_bytes()
     with pytest.raises(SystemExit) as err:
         run_reset(monkeypatch, database, username, typed, terminal)
@@ -327,12 +378,19 @@ def test_reset_does_not_create_a_missing_database(tmp_path):
 
 def test_reset_script_needs_no_secret_key(database):
     env = {k: v for k, v in os.environ.items() if k != "SECRET_KEY"}
-    result = subprocess.run([sys.executable, "reset_password.py", "--db", str(database), "--check"],
-                            cwd=BACKEND, env=env, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        [sys.executable, "reset_password.py", "--db", str(database), "--check"],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     assert result.returncode == 0, result.stderr
 
 
 # Deployment files
+
 
 def test_compose_mounts_only_a_data_directory():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")

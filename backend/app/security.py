@@ -1,9 +1,13 @@
-from dotenv import load_dotenv
-from datetime import datetime, timedelta, timezone
-import jwt
 import os
+from datetime import UTC, datetime, timedelta
 
-from .passwords import get_password_hash, password_problem, verify_password
+import jwt
+from dotenv import load_dotenv
+
+# Re-exported: callers and tests use these names from app.security (F401 autofix removed them).
+from .passwords import get_password_hash as get_password_hash
+from .passwords import password_problem as password_problem
+from .passwords import verify_password as verify_password
 
 MIN_SECRET_KEY_BYTES = 32
 # Was the built-in fallback, so it is public to anyone who has read the source.
@@ -32,9 +36,10 @@ SECRET_KEY = load_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
+
 def create_access_token(data: dict):
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = datetime.now(UTC) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt

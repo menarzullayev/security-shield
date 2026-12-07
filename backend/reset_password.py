@@ -6,6 +6,7 @@
 The new password is typed at a hidden prompt: it is never taken from the command line
 or the environment, and never printed. Only that admin's password hash changes.
 """
+
 import argparse
 import getpass
 import os
@@ -39,17 +40,23 @@ def set_password(db: sqlite3.Connection, username: str, new_password: str) -> No
     if problem:
         sys.exit(problem)
     with db:
-        changed = db.execute("UPDATE admins SET hashed_password = ? WHERE username = ?",
-                             (passwords.get_password_hash(new_password), username)).rowcount
+        changed = db.execute(
+            "UPDATE admins SET hashed_password = ? WHERE username = ?",
+            (passwords.get_password_hash(new_password), username),
+        ).rowcount
     if changed != 1:
         sys.exit("No admin with that username; nothing changed")
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--db", required=True, help="path to the SQLite database file")
     action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--check", action="store_true", help="list admins that still use the published password")
+    action.add_argument(
+        "--check", action="store_true", help="list admins that still use the published password"
+    )
     action.add_argument("username", nargs="?", help="admin whose password to replace")
     args = parser.parse_args(argv)
 
