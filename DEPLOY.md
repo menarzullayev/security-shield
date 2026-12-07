@@ -46,11 +46,7 @@ For a local database, run these in the `backend` folder (Windows PowerShell). Us
 virtualenv: an old one with `passlib` 1.7.4 and a current `bcrypt` cannot check passwords.
 
 ```powershell
-py -3.12 -m venv .venv
-```
-
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
+uv sync --frozen
 ```
 
 ```powershell
