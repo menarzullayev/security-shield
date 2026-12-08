@@ -1,19 +1,18 @@
+import math
+from datetime import UTC, datetime
+
+import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-from sqlalchemy import func
-from typing import List, Optional
-from datetime import datetime, timezone
-import math
 
-import jwt
-
-from . import models, schemas, crud, security, bot
+from . import bot, crud, models, schemas, security
 from .database import get_db
 from .guard import check_blacklist, record_failed_attempt
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
+
 
 def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     credentials_exception = HTTPException(
@@ -28,11 +27,12 @@ def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends
             raise credentials_exception
     except Exception:
         raise credentials_exception
-    
+
     admin_user = crud.get_admin_by_username(db, username=username)
     if admin_user is None:
         raise credentials_exception
     return admin_user
+
 
 def require_acceptable_password(password: str) -> None:
     # Checked here, not in the schema: a schema error would echo the password back.
@@ -40,42 +40,64 @@ def require_acceptable_password(password: str) -> None:
     if problem:
         raise HTTPException(status_code=422, detail=problem)
 
+
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
+
 @router.get("/stats")
-def get_stats(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
-    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+def get_stats(
+    db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
+):
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     total_logs = db.query(models.LoginLog).filter(models.LoginLog.timestamp >= today).count()
-    failed_logs = db.query(models.LoginLog).filter(models.LoginLog.timestamp >= today, models.LoginLog.status == "failed").count()
+    failed_logs = (
+        db.query(models.LoginLog)
+        .filter(models.LoginLog.timestamp >= today, models.LoginLog.status == "failed")
+        .count()
+    )
     blocked_ips = db.query(models.Blacklist).count()
-    
+
     return {
         "today_total_logs": total_logs,
         "today_failed_logs": failed_logs,
         "total_blocked_ips": blocked_ips,
-        "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT))
+        "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT)),
     }
 
+
 @router.get("/logs")
-def get_logs(page: int = 1, limit: int = 50, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def get_logs(
+    page: int = 1,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_admin: models.Admin = Depends(get_current_admin),
+):
     logs_query = db.query(models.LoginLog).order_by(models.LoginLog.timestamp.desc())
     total = logs_query.count()
     logs = logs_query.offset((page - 1) * limit).limit(limit).all()
-    
+
     return {
         "total": total,
         "page": page,
         "pages": math.ceil(total / limit) if total > 0 else 1,
-        "data": logs
+        "data": logs,
     }
 
+
 @router.get("/blacklist")
-def get_blacklist(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def get_blacklist(
+    db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
+):
     blacklist = db.query(models.Blacklist).order_by(models.Blacklist.created_at.desc()).all()
     return blacklist
 
+
 @router.delete("/blacklist/{ip_address}")
-def unblock_ip(ip_address: str, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def unblock_ip(
+    ip_address: str,
+    db: Session = Depends(get_db),
+    current_admin: models.Admin = Depends(get_current_admin),
+):
     entry = db.query(models.Blacklist).filter(models.Blacklist.ip_address == ip_address).first()
     if not entry:
         raise HTTPException(status_code=404, detail="IP not found in blacklist")
@@ -84,8 +106,14 @@ def unblock_ip(ip_address: str, db: Session = Depends(get_db), current_admin: mo
     db.commit()
     return {"detail": "IP unblocked successfully"}
 
+
 @router.post("/blacklist/{ip_address}")
-def block_ip_manual(ip_address: str, reason: str = "Manual Admin Block", db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def block_ip_manual(
+    ip_address: str,
+    reason: str = "Manual Admin Block",
+    db: Session = Depends(get_db),
+    current_admin: models.Admin = Depends(get_current_admin),
+):
     entry = db.query(models.Blacklist).filter(models.Blacklist.ip_address == ip_address).first()
     if entry:
         raise HTTPException(status_code=400, detail="IP already blacklisted")
@@ -94,16 +122,24 @@ def block_ip_manual(ip_address: str, reason: str = "Manual Admin Block", db: Ses
     db.commit()
     return {"detail": "IP custom blocked successfully"}
 
+
 @router.get("/settings")
-def get_current_settings(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def get_current_settings(
+    db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
+):
     return {
         "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT)),
         "telegram_bot_token": crud.get_setting(db, "telegram_bot_token", ""),
-        "telegram_chat_id": crud.get_setting(db, "telegram_chat_id", "")
+        "telegram_chat_id": crud.get_setting(db, "telegram_chat_id", ""),
     }
 
+
 @router.put("/settings")
-def update_settings(settings: schemas.SettingsUpdate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def update_settings(
+    settings: schemas.SettingsUpdate,
+    db: Session = Depends(get_db),
+    current_admin: models.Admin = Depends(get_current_admin),
+):
     if settings.threshold is not None:
         crud.set_setting(db, "threshold", str(settings.threshold))
     if settings.telegram_bot_token is not None:
@@ -112,35 +148,55 @@ def update_settings(settings: schemas.SettingsUpdate, db: Session = Depends(get_
         crud.set_setting(db, "telegram_chat_id", settings.telegram_chat_id)
     return {"detail": "Settings updated"}
 
+
 @router.get("/users")
-def get_admins(db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def get_admins(
+    db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
+):
     admins = crud.get_all_admins(db)
     return [{"id": a.id, "username": a.username} for a in admins]
 
+
 @router.post("/users")
-def add_admin(admin_data: schemas.AdminCreate, db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)):
+def add_admin(
+    admin_data: schemas.AdminCreate,
+    db: Session = Depends(get_db),
+    current_admin: models.Admin = Depends(get_current_admin),
+):
     if not admin_data.username.strip() or len(admin_data.username) > schemas.MAX_USERNAME_CHARS:
-        raise HTTPException(status_code=422, detail=f"Username must be 1 to {schemas.MAX_USERNAME_CHARS} characters")
+        raise HTTPException(
+            status_code=422, detail=f"Username must be 1 to {schemas.MAX_USERNAME_CHARS} characters"
+        )
     if crud.get_admin_by_username(db, admin_data.username):
         raise HTTPException(status_code=400, detail="Username already exists")
     require_acceptable_password(admin_data.password)
     crud.create_admin(db, admin_data.username, admin_data.password)
     return {"detail": "Admin added successfully"}
 
+
 @router.put("/password")
-def change_own_password(change: schemas.PasswordChange, request: Request, background_tasks: BackgroundTasks,
-                        db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin),
-                        ip_address: str = Depends(check_blacklist)):
+def change_own_password(
+    change: schemas.PasswordChange,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_admin: models.Admin = Depends(get_current_admin),
+    ip_address: str = Depends(check_blacklist),
+):
     if not security.verify_password(change.current_password, current_admin.hashed_password):
         # A stolen token must not allow unlimited guesses at the password.
-        blocked_at = record_failed_attempt(db, ip_address, current_admin.username,
-                                           request.headers.get("user-agent", "Unknown"))
+        blocked_at = record_failed_attempt(
+            db, ip_address, current_admin.username, request.headers.get("user-agent", "Unknown")
+        )
         if blocked_at is not None:
             background_tasks.add_task(bot.send_telegram_alert, ip_address, blocked_at)
         # Not 401: the token is fine, and the panel logs out on 401.
         # Returned rather than raised, so that the background alert still runs.
-        return JSONResponse(status_code=400, content={"detail": "Current password is incorrect"},
-                            background=background_tasks)
+        return JSONResponse(
+            status_code=400,
+            content={"detail": "Current password is incorrect"},
+            background=background_tasks,
+        )
     require_acceptable_password(change.new_password)
     if change.new_password == change.current_password:
         raise HTTPException(status_code=422, detail="New password must differ from the current one")

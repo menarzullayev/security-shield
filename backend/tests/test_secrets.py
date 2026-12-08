@@ -1,13 +1,12 @@
 """The app must not run with a guessable signing key or a default or oversized password."""
+
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-from fastapi import HTTPException
-
 import create_admin
+import pytest
 from app import admin, security
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -25,19 +24,28 @@ def _start_app(key):
         "import logging; logging.basicConfig = lambda **k: None\n"
         "import app.main"
     )
-    return subprocess.run([sys.executable, "-c", code], cwd=BACKEND, env=env,
-                          capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
 
-@pytest.mark.parametrize("key, problem", [
-    (None, "missing or empty"),
-    ("", "missing or empty"),
-    (" " * 40, "missing or empty"),
-    (OLD_DEFAULT, "old default"),
-    (f"  {OLD_DEFAULT}  ", "old default"),
-    ("k" * 31, "shorter than 32 bytes"),
-    ("k" * 8 + " " * 40, "shorter than 32 bytes"),
-])
+@pytest.mark.parametrize(
+    "key, problem",
+    [
+        (None, "missing or empty"),
+        ("", "missing or empty"),
+        (" " * 40, "missing or empty"),
+        (OLD_DEFAULT, "old default"),
+        (f"  {OLD_DEFAULT}  ", "old default"),
+        ("k" * 31, "shorter than 32 bytes"),
+        ("k" * 8 + " " * 40, "shorter than 32 bytes"),
+    ],
+)
 def test_app_refuses_to_start_with_a_bad_key(key, problem):
     result = _start_app(key)
     assert result.returncode != 0
@@ -94,7 +102,9 @@ def client(tmp_path, monkeypatch):
     from app import main, models
     from app.database import get_db
 
-    engine = create_engine(f"sqlite:///{tmp_path / 't.db'}", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 't.db'}", connect_args={"check_same_thread": False}
+    )
     models.Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)
 
@@ -116,6 +126,7 @@ def test_api_login_with_oversized_password_returns_401_and_is_logged(client, use
     response = http.post("/api/login", json={"username": username, "password": "p" * 100})
     assert response.status_code == 401
     from app import models
+
     with session() as db:  # counts toward the brute-force block
         assert db.query(models.LoginLog).filter_by(status="failed").count() == 1
 
@@ -124,7 +135,9 @@ def test_api_rejects_a_new_admin_with_oversized_password(client):
     http, session = client
     auth = {"Authorization": f"Bearer {security.create_access_token({'sub': 'root'})}"}
     password = "p" * 73
-    response = http.post("/api/admin/users", headers=auth, json={"username": "second", "password": password})
+    response = http.post(
+        "/api/admin/users", headers=auth, json={"username": "second", "password": password}
+    )
     assert response.status_code == 422
     assert response.json() == {"detail": "Password must be at most 72 bytes"}
     with session() as db:

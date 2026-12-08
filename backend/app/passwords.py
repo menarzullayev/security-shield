@@ -1,5 +1,4 @@
 """Password rules and hashing. Needs no application settings, so maintenance scripts can use it."""
-from typing import Optional
 
 from passlib.context import CryptContext
 
@@ -9,7 +8,7 @@ MAX_PASSWORD_BYTES = 72  # bcrypt limit
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
-def _unhashable_reason(password: str) -> Optional[str]:
+def _unhashable_reason(password: str) -> str | None:
     """Why bcrypt cannot take this string as it is, or None."""
     try:
         encoded = password.encode()
@@ -22,7 +21,7 @@ def _unhashable_reason(password: str) -> Optional[str]:
     return None
 
 
-def password_problem(password: str) -> Optional[str]:
+def password_problem(password: str) -> str | None:
     """Why this may not be set as a new password, or None. Never includes the password."""
     if len(password.strip()) < MIN_PASSWORD_CHARS:
         return f"Password must be at least {MIN_PASSWORD_CHARS} characters"

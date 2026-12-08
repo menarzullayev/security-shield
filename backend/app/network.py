@@ -1,11 +1,12 @@
 """Which proxies may report the client address, and which browser origins may call the API."""
+
 import ipaddress
 import os
-from typing import Iterable, List
+from collections.abc import Iterable
 from urllib.parse import urlsplit
 
 
-def _items(raw: str) -> List[str]:
+def _items(raw: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
@@ -16,22 +17,31 @@ def load_trusted_proxies() -> list:
         try:
             network = ipaddress.ip_network(item)
         except ValueError:
-            raise RuntimeError(f"TRUSTED_PROXIES: {item!r} is not an IP address or CIDR range") from None
+            raise RuntimeError(
+                f"TRUSTED_PROXIES: {item!r} is not an IP address or CIDR range"
+            ) from None
         if network.prefixlen == 0:
             raise RuntimeError(f"TRUSTED_PROXIES: {item!r} would trust every address")
         networks.append(network)
     return networks
 
 
-def load_cors_origins() -> List[str]:
+def load_cors_origins() -> list[str]:
     """CORS_ALLOW_ORIGINS: comma-separated scheme://host[:port]. Empty allows no other origin."""
     origins = []
     for item in _items(os.getenv("CORS_ALLOW_ORIGINS", "")):
         origin = item.rstrip("/")
         parts = urlsplit(origin)
-        if (parts.scheme not in ("http", "https") or not parts.netloc or "*" in origin
-                or origin != f"{parts.scheme}://{parts.netloc}" or "@" in parts.netloc):
-            raise RuntimeError(f"CORS_ALLOW_ORIGINS: {item!r} is not an exact origin like https://admin.example.com")
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.netloc
+            or "*" in origin
+            or origin != f"{parts.scheme}://{parts.netloc}"
+            or "@" in parts.netloc
+        ):
+            raise RuntimeError(
+                f"CORS_ALLOW_ORIGINS: {item!r} is not an exact origin like https://admin.example.com"
+            )
         origins.append(origin)
     return origins
 
@@ -50,6 +60,7 @@ def client_ip(peer: str, forwarded_for: Iterable[str], trusted: list) -> str:
     X-Forwarded-For counts only when the connection comes from a trusted proxy. It is read
     from the right, because a client can put anything on the left of what proxies append.
     """
+
     def is_trusted(ip) -> bool:
         return ip is not None and any(ip in network for network in trusted)
 

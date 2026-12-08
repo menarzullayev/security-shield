@@ -1,13 +1,13 @@
 """Characterization of the admin token and password paths. Must pass unchanged before and after a library swap."""
+
 import base64
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi import HTTPException
-
 from app import admin, security
+from fastapi import HTTPException
 
 
 class _Admin:
@@ -16,8 +16,11 @@ class _Admin:
 
 @pytest.fixture(autouse=True)
 def _fake_admin_table(monkeypatch):
-    monkeypatch.setattr(admin.crud, "get_admin_by_username",
-                        lambda db, username: _Admin() if username == "root" else None)
+    monkeypatch.setattr(
+        admin.crud,
+        "get_admin_by_username",
+        lambda db, username: _Admin() if username == "root" else None,
+    )
 
 
 def _b64(data: bytes) -> str:
@@ -38,7 +41,9 @@ def _forge(payload: dict, key: str, alg: str = "HS256") -> str:
     if alg == "none":
         return f"{head}.{body}."
     digest = {"HS256": hashlib.sha256, "HS512": hashlib.sha512}[alg]
-    return f"{head}.{body}." + _b64(hmac.new(key.encode(), f"{head}.{body}".encode(), digest).digest())
+    return f"{head}.{body}." + _b64(
+        hmac.new(key.encode(), f"{head}.{body}".encode(), digest).digest()
+    )
 
 
 def _rejected(token: str) -> None:
@@ -54,13 +59,15 @@ def _later() -> int:
 
 
 def test_issued_token_shape():
-    before = datetime.now(timezone.utc)
+    before = datetime.now(UTC)
     token = security.create_access_token({"sub": "root", "role": "x"})
     assert isinstance(token, str)
     head, body, _sig = token.split(".")
     assert json.loads(_unb64(head)) == {"alg": "HS256", "typ": "JWT"}
     claims = json.loads(_unb64(body))
-    assert claims["sub"] == "root" and claims["role"] == "x" and set(claims) == {"sub", "role", "exp"}
+    assert (
+        claims["sub"] == "root" and claims["role"] == "x" and set(claims) == {"sub", "role", "exp"}
+    )
     expected = (before + timedelta(minutes=30)).timestamp()
     assert abs(claims["exp"] - expected) <= 2
 
@@ -83,18 +90,26 @@ def test_token_signed_elsewhere_with_the_same_key_is_accepted():
 
 
 def test_token_without_exp_is_accepted():
-    assert admin.get_current_admin(token=_forge({"sub": "root"}, security.SECRET_KEY), db=None).username == "root"
+    assert (
+        admin.get_current_admin(
+            token=_forge({"sub": "root"}, security.SECRET_KEY), db=None
+        ).username
+        == "root"
+    )
 
 
-@pytest.mark.parametrize("payload", [
-    {"sub": "root", "exp": 1},
-    {"exp": 4_000_000_000},
-    {"sub": None, "exp": 4_000_000_000},
-    {"sub": 42, "exp": 4_000_000_000},
-    {"sub": "ghost", "exp": 4_000_000_000},
-    {"sub": "root", "exp": "soon"},
-    {"sub": "root", "nbf": 4_000_000_000},
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"sub": "root", "exp": 1},
+        {"exp": 4_000_000_000},
+        {"sub": None, "exp": 4_000_000_000},
+        {"sub": 42, "exp": 4_000_000_000},
+        {"sub": "ghost", "exp": 4_000_000_000},
+        {"sub": "root", "exp": "soon"},
+        {"sub": "root", "nbf": 4_000_000_000},
+    ],
+)
 def test_bad_claims_are_rejected(payload):
     _rejected(_forge(payload, security.SECRET_KEY))
 
