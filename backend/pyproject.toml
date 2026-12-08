@@ -78,3 +78,47 @@ pythonpath = [".", "tests"]
 source = ["app"]
 branch = true
 omit = ["tests/*", ".venv/*"]
+
+# Layer rules, checked by `lint-imports` (CI input `import-linter`).
+[tool.importlinter]
+root_package = "security_shield"
+
+[[tool.importlinter.contracts]]
+name = "domain imports nothing from outer layers"
+type = "forbidden"
+source_modules = [
+    "security_shield.modules.*.domain",
+]
+forbidden_modules = [
+    "security_shield.modules.*.application",
+    "security_shield.infrastructure",
+    "security_shield.presentation",
+]
+
+[[tool.importlinter.contracts]]
+name = "application does not import infrastructure or presentation"
+type = "forbidden"
+# shortcut: these imports predate the contract; the list may only shrink. Replace each
+# with a Protocol in the inner layer, wired in the entry point, when the module is next changed.
+ignore_imports = [
+    "security_shield.modules.blacklist.application.guard -> security_shield.infrastructure.database",
+    "security_shield.modules.blacklist.application.guard -> security_shield.infrastructure.network",
+    "security_shield.modules.blacklist.application.guard -> security_shield.infrastructure.persistence.crud",
+]
+source_modules = [
+    "security_shield.modules.*.application",
+]
+forbidden_modules = [
+    "security_shield.infrastructure",
+    "security_shield.presentation",
+]
+
+[tool.deptry]
+known_first_party = ["security_shield"]
+
+[tool.deptry.per_rule_ignores]
+DEP002 = [
+    "uvicorn",  # the server, started from the Dockerfile command
+    "python-multipart",  # FastAPI loads it to parse form data
+    "bcrypt",  # passlib backend; pinned to the line passlib supports
+]
