@@ -10,13 +10,12 @@ permissions:
 
 jobs:
   ci:
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.2
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.2.1
     with:
       import-linter: true
       deptry: true
       complexity-report: true
-      # shortcut: license-allowlist is off, outside the 0008.23 list:
-      # cffi (MIT-0), email-validator (Unlicense); turn on after the owner's decision.
+      license-allowlist: true
       alembic-roundtrip: true
       # env.py uses a synchronous engine.
       alembic-url: sqlite:////tmp/roundtrip.db
