@@ -4,6 +4,7 @@ import aiohttp
 
 from security_shield.i18n import t
 from security_shield.infrastructure.database import SessionLocal
+from security_shield.infrastructure.observability import metrics
 from security_shield.infrastructure.persistence.crud import get_setting
 
 
@@ -32,7 +33,9 @@ async def send_telegram_alert(ip_address: str, fail_limit: int) -> None:
                 api_url, json=payload, timeout=aiohttp.ClientTimeout(total=5)
             ) as response:
                 pass
+        metrics.ALERT_LAST_SUCCESS.set_to_current_time()
     except Exception as e:
+        metrics.ALERT_FAILURES.inc()
         import logging
 
         logging.getLogger(__name__).error(f"Failed to send telegram alert: {e}")
