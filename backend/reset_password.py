@@ -17,10 +17,12 @@ from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-from app import passwords
+from security_shield.infrastructure.persistence.published import (
+    users_with_published_password,
+)
+from security_shield.modules.auth.domain import passwords
 
 # The password create_admin.py used to set; it is in the git history.
-PUBLISHED_PASSWORD = "admin123"
 
 
 def connect(path: str, mode: str) -> sqlite3.Connection:
@@ -33,7 +35,7 @@ def connect(path: str, mode: str) -> sqlite3.Connection:
 
 def admins_with_published_password(db: sqlite3.Connection) -> list[str]:
     rows = db.execute("SELECT username, hashed_password FROM admins ORDER BY id").fetchall()
-    return [name for name, hashed in rows if passwords.verify_password(PUBLISHED_PASSWORD, hashed)]
+    return users_with_published_password(rows)
 
 
 def set_password(db: sqlite3.Connection, username: str, new_password: str) -> None:
