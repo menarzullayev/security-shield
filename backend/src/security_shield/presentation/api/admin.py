@@ -1,5 +1,6 @@
 import math
 from datetime import UTC, datetime
+from typing import Any
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -20,7 +21,9 @@ from security_shield.presentation.api import schemas
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
 
-def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_admin(
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+) -> models.Admin:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -28,7 +31,7 @@ def get_current_admin(token: str = Depends(oauth2_scheme), db: Session = Depends
     )
     try:
         payload = jwt.decode(token, security.SECRET_KEY, algorithms=[security.ALGORITHM])
-        username: str = payload.get("sub")
+        username: str | None = payload.get("sub")
         if username is None:
             raise credentials_exception
     except Exception:
@@ -50,10 +53,10 @@ def require_acceptable_password(password: str) -> None:
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/stats")
+@router.get("/stats", response_model=None)
 def get_stats(
     db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
-):
+) -> Any:
     today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     total_logs = db.query(models.LoginLog).filter(models.LoginLog.timestamp >= today).count()
     failed_logs = (
@@ -67,17 +70,17 @@ def get_stats(
         "today_total_logs": total_logs,
         "today_failed_logs": failed_logs,
         "total_blocked_ips": blocked_ips,
-        "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT)),
+        "threshold": crud.get_int_setting(db, "threshold", crud.THRESHOLD_DEFAULT),
     }
 
 
-@router.get("/logs")
+@router.get("/logs", response_model=None)
 def get_logs(
     page: int = 1,
     limit: int = 50,
     db: Session = Depends(get_db),
     current_admin: models.Admin = Depends(get_current_admin),
-):
+) -> Any:
     logs_query = db.query(models.LoginLog).order_by(models.LoginLog.timestamp.desc())
     total = logs_query.count()
     logs = logs_query.offset((page - 1) * limit).limit(limit).all()
@@ -90,20 +93,20 @@ def get_logs(
     }
 
 
-@router.get("/blacklist")
+@router.get("/blacklist", response_model=None)
 def get_blacklist(
     db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
-):
+) -> Any:
     blacklist = db.query(models.Blacklist).order_by(models.Blacklist.created_at.desc()).all()
     return blacklist
 
 
-@router.delete("/blacklist/{ip_address}")
+@router.delete("/blacklist/{ip_address}", response_model=None)
 def unblock_ip(
     ip_address: str,
     db: Session = Depends(get_db),
     current_admin: models.Admin = Depends(get_current_admin),
-):
+) -> Any:
     entry = db.query(models.Blacklist).filter(models.Blacklist.ip_address == ip_address).first()
     if not entry:
         raise HTTPException(status_code=404, detail="IP not found in blacklist")
@@ -113,13 +116,13 @@ def unblock_ip(
     return {"detail": "IP unblocked successfully"}
 
 
-@router.post("/blacklist/{ip_address}")
+@router.post("/blacklist/{ip_address}", response_model=None)
 def block_ip_manual(
     ip_address: str,
     reason: str = "Manual Admin Block",
     db: Session = Depends(get_db),
     current_admin: models.Admin = Depends(get_current_admin),
-):
+) -> Any:
     entry = db.query(models.Blacklist).filter(models.Blacklist.ip_address == ip_address).first()
     if entry:
         raise HTTPException(status_code=400, detail="IP already blacklisted")
@@ -129,23 +132,23 @@ def block_ip_manual(
     return {"detail": "IP custom blocked successfully"}
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=None)
 def get_current_settings(
     db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
-):
+) -> Any:
     return {
-        "threshold": int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT)),
+        "threshold": crud.get_int_setting(db, "threshold", crud.THRESHOLD_DEFAULT),
         "telegram_bot_token": crud.get_setting(db, "telegram_bot_token", ""),
         "telegram_chat_id": crud.get_setting(db, "telegram_chat_id", ""),
     }
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=None)
 def update_settings(
     settings: schemas.SettingsUpdate,
     db: Session = Depends(get_db),
     current_admin: models.Admin = Depends(get_current_admin),
-):
+) -> Any:
     if settings.threshold is not None:
         crud.set_setting(db, "threshold", str(settings.threshold))
     if settings.telegram_bot_token is not None:
@@ -155,20 +158,20 @@ def update_settings(
     return {"detail": "Settings updated"}
 
 
-@router.get("/users")
+@router.get("/users", response_model=None)
 def get_admins(
     db: Session = Depends(get_db), current_admin: models.Admin = Depends(get_current_admin)
-):
+) -> Any:
     admins = crud.get_all_admins(db)
     return [{"id": a.id, "username": a.username} for a in admins]
 
 
-@router.post("/users")
+@router.post("/users", response_model=None)
 def add_admin(
     admin_data: schemas.AdminCreate,
     db: Session = Depends(get_db),
     current_admin: models.Admin = Depends(get_current_admin),
-):
+) -> Any:
     if not admin_data.username.strip() or len(admin_data.username) > schemas.MAX_USERNAME_CHARS:
         raise HTTPException(
             status_code=422, detail=f"Username must be 1 to {schemas.MAX_USERNAME_CHARS} characters"
@@ -180,7 +183,7 @@ def add_admin(
     return {"detail": "Admin added successfully"}
 
 
-@router.put("/password")
+@router.put("/password", response_model=None)
 def change_own_password(
     change: schemas.PasswordChange,
     request: Request,
@@ -188,7 +191,7 @@ def change_own_password(
     db: Session = Depends(get_db),
     current_admin: models.Admin = Depends(get_current_admin),
     ip_address: str = Depends(check_blacklist),
-):
+) -> Any:
     if not security.verify_password(change.current_password, current_admin.hashed_password):
         # A stolen token must not allow unlimited guesses at the password.
         blocked_at = record_failed_attempt(

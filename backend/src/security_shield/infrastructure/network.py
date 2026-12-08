@@ -5,12 +5,15 @@ import os
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+
 
 def _items(raw: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-def load_trusted_proxies() -> list:
+def load_trusted_proxies() -> list[Network]:
     """TRUSTED_PROXIES: comma-separated IP addresses or CIDR ranges. Empty trusts nobody."""
     networks = []
     for item in _items(os.getenv("TRUSTED_PROXIES", "")):
@@ -46,7 +49,7 @@ def load_cors_origins() -> list[str]:
     return origins
 
 
-def _parse(address: str):
+def _parse(address: str) -> IPAddress | None:
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
@@ -54,14 +57,14 @@ def _parse(address: str):
     return getattr(ip, "ipv4_mapped", None) or ip
 
 
-def client_ip(peer: str, forwarded_for: Iterable[str], trusted: list) -> str:
+def client_ip(peer: str, forwarded_for: Iterable[str], trusted: list[Network]) -> str:
     """The address to rate-limit and log.
 
     X-Forwarded-For counts only when the connection comes from a trusted proxy. It is read
     from the right, because a client can put anything on the left of what proxies append.
     """
 
-    def is_trusted(ip) -> bool:
+    def is_trusted(ip: IPAddress | None) -> bool:
         return ip is not None and any(ip in network for network in trusted)
 
     if not is_trusted(_parse(peer)):

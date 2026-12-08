@@ -46,7 +46,7 @@ def login(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     ip_address: str = Depends(check_blacklist),
-):
+) -> dict[str, str]:
     # Refused here, not in the schema, so that the attempt is still logged and counted.
     username = login_data.username.encode(errors="replace").decode()
     acceptable = username == login_data.username and len(username) <= schemas.MAX_USERNAME_CHARS
@@ -66,6 +66,6 @@ def login(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@app.get("/api/health")
-def health_check():
+@app.get("/api/health", response_model=None)
+def health_check() -> dict[str, str]:
     return {"status": "ok"}

@@ -38,4 +38,4 @@ def record_failed_attempt(
     if not crud.check_and_blacklist_ip(db, ip_address):
         return None
     logger.critical(f"IP BLOCKED due to brute-force: {ip_address}")
-    return int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT))
+    return crud.get_int_setting(db, "threshold", crud.THRESHOLD_DEFAULT)

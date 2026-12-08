@@ -1,6 +1,6 @@
 """Password rules and hashing. Needs no application settings, so maintenance scripts can use it."""
 
-from passlib.context import CryptContext
+from passlib.context import CryptContext  # type: ignore[import-untyped]  # passlib ships no types
 
 MIN_PASSWORD_CHARS = 12
 MAX_PASSWORD_BYTES = 72  # bcrypt limit
@@ -32,8 +32,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     # No stored password can be unhashable: new ones are checked before hashing.
     if _unhashable_reason(plain_password):
         return False
-    return pwd_context.verify(plain_password, hashed_password)
+    return bool(pwd_context.verify(plain_password, hashed_password))
 
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    return str(pwd_context.hash(password))

@@ -9,8 +9,10 @@ import json
 import logging
 import re
 import threading
+from collections.abc import Iterator
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 import pytest
@@ -18,7 +20,7 @@ from app import crud, models, schemas, security
 from app.database import get_db
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
 
@@ -40,7 +42,7 @@ SINKS = {
     ids=lambda p: p.name,
 )
 @pytest.mark.parametrize("kind", SINKS)
-def test_frontend_has_no_unsafe_sink(path, kind):
+def test_frontend_has_no_unsafe_sink(path: Any, kind: Any) -> None:
     found = [
         f"{n}: {line.strip()}"
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
@@ -49,14 +51,14 @@ def test_frontend_has_no_unsafe_sink(path, kind):
     assert not found, f"{kind} in {path.name}: {found}"
 
 
-def test_request_paths_encode_the_address():
+def test_request_paths_encode_the_address() -> None:
     script = (FRONTEND / "app.js").read_text(encoding="utf-8")
     assert "blacklist/${ip" not in script
 
 
 # The panel in a real browser, with a hostile value in every field the API returns.
 
-FAKE_API = {
+FAKE_API: Any = {
     "stats": {
         "today_total_logs": MARKUP,
         "today_failed_logs": MARKUP,
@@ -79,12 +81,12 @@ FAKE_API = {
 
 
 class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
+    def log_message(self, message: str, *args: Any) -> None:
         pass
 
 
 @pytest.fixture(scope="module")
-def panel_url():
+def panel_url() -> Iterator[Any]:
     server = ThreadingHTTPServer(
         ("127.0.0.1", 0), functools.partial(_Quiet, directory=str(FRONTEND))
     )
@@ -94,7 +96,7 @@ def panel_url():
 
 
 @pytest.fixture(scope="module")
-def browser():
+def browser() -> Iterator[Any]:
     sync_api = pytest.importorskip("playwright.sync_api", reason="playwright is not installed")
     with sync_api.sync_playwright() as playwright:
         errors = []
@@ -110,12 +112,12 @@ def browser():
         found.close()
 
 
-def test_panel_shows_hostile_values_as_text(browser, panel_url):
+def test_panel_shows_hostile_values_as_text(browser: Any, panel_url: Any) -> Any:
     context = browser.new_context()
     page = context.new_page()
     requests = []
 
-    def api(route):
+    def api(route: Any) -> None:
         request = route.request
         requests.append((request.method, request.url))
         name = urlsplit(request.url).path.removeprefix("/api/admin/")
@@ -136,13 +138,13 @@ def test_panel_shows_hostile_values_as_text(browser, panel_url):
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto(panel_url)
 
-    def settle():
+    def settle() -> None:
         page.wait_for_timeout(500)
         assert page.evaluate("window.pwned") is None, "a value from the API ran as script"
         assert page.locator("tbody img").count() == 0, "a value from the API became markup"
 
-    def cells(body):
-        return page.locator(f"#{body} td").all_text_contents()
+    def cells(body: str) -> list[str]:
+        return list(page.locator(f"#{body} td").all_text_contents())
 
     page.locator("#logsTableBody tr").first.wait_for()
     settle()
@@ -177,7 +179,7 @@ def test_panel_shows_hostile_values_as_text(browser, panel_url):
 
 
 @pytest.fixture
-def api_app(tmp_path, monkeypatch):
+def api_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     monkeypatch.setattr(logging, "basicConfig", lambda **kwargs: None)
     from app import main
 
@@ -187,7 +189,7 @@ def api_app(tmp_path, monkeypatch):
     models.Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)
 
-    def _db():
+    def _db() -> Iterator[Session]:
         with session() as db:
             yield db
 
@@ -199,13 +201,13 @@ def api_app(tmp_path, monkeypatch):
     engine.dispose()
 
 
-def logged(session):
+def logged(session: Any) -> Any:
     with session() as db:
         return [(row.username, row.status) for row in db.query(models.LoginLog)]
 
 
 @pytest.mark.parametrize("username", ["a" * 65, "a" * 100_000, "r" * 65])
-def test_long_username_is_a_counted_failure_and_stored_short(api_app, username):
+def test_long_username_is_a_counted_failure_and_stored_short(api_app: Any, username: Any) -> None:
     http, session = api_app
     response = http.post(
         "/api/login", json={"username": username, "password": "current passphrase 1"}
@@ -214,7 +216,7 @@ def test_long_username_is_a_counted_failure_and_stored_short(api_app, username):
     assert logged(session) == [(username[:64], "failed")]
 
 
-def test_unencodable_username_is_a_counted_failure(api_app):
+def test_unencodable_username_is_a_counted_failure(api_app: Any) -> None:
     http, session = api_app
     response = http.post(
         "/api/login",
@@ -225,7 +227,7 @@ def test_unencodable_username_is_a_counted_failure(api_app):
     assert logged(session) == [("x?", "failed")]
 
 
-def test_username_at_the_limit_can_log_in(api_app):
+def test_username_at_the_limit_can_log_in(api_app: Any) -> None:
     http, _ = api_app
     response = http.post(
         "/api/login", json={"username": "r" * 64, "password": "current passphrase 1"}
@@ -234,7 +236,7 @@ def test_username_at_the_limit_can_log_in(api_app):
 
 
 @pytest.mark.parametrize("username", ["", "   ", "a" * 65])
-def test_new_admin_username_limits(api_app, username):
+def test_new_admin_username_limits(api_app: Any, username: Any) -> None:
     http, session = api_app
     auth = {"Authorization": f"Bearer {security.create_access_token({'sub': 'r' * 64})}"}
     response = http.post(

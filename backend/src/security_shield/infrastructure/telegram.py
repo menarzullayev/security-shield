@@ -6,7 +6,7 @@ from security_shield.infrastructure.database import SessionLocal
 from security_shield.infrastructure.persistence.crud import get_setting
 
 
-async def send_telegram_alert(ip_address: str, fail_limit: int):
+async def send_telegram_alert(ip_address: str, fail_limit: int) -> None:
     db = SessionLocal()
     token = get_setting(db, "telegram_bot_token", "")
     chat_id = get_setting(db, "telegram_chat_id", "")
@@ -28,7 +28,9 @@ async def send_telegram_alert(ip_address: str, fail_limit: int):
 
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(api_url, json=payload, timeout=5) as response:
+            async with session.post(
+                api_url, json=payload, timeout=aiohttp.ClientTimeout(total=5)
+            ) as response:
                 pass
     except Exception as e:
         import logging

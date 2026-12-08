@@ -64,17 +64,6 @@ python_version = "3.14"
 strict = true
 files = ["app", "src", "tests", "alembic", "create_admin.py", "reset_password.py"]
 
-# shortcut: legacy findings (untyped app and tests; moved code: SQLAlchemy Column typing, untyped
-# helpers). 0007.6 temporary exception: remove per module when each one is typed (Mapped models,
-# annotated crud/admin). Not removed in the L3 move (PR2).
-[[tool.mypy.overrides]]
-module = [
-    "app", "app.*", "conftest", "test_auth_tokens", "test_frontend_xss", "test_hardening",
-    "test_secrets", "alembic", "alembic.*", "env", "create_admin", "reset_password",
-    "security_shield", "security_shield.*",
-]
-ignore_errors = true
-
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib --strict-markers"
 testpaths = ["tests"]

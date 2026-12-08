@@ -6,12 +6,20 @@ from security_shield.infrastructure.persistence import models
 from security_shield.modules.auth.application import tokens as security
 
 
-def get_setting(db: Session, key: str, default: str = None) -> str:
+def get_setting(db: Session, key: str, default: str | None = None) -> str | None:
     setting = db.query(models.Setting).filter(models.Setting.key == key).first()
     return setting.value if setting else default
 
 
-def set_setting(db: Session, key: str, value: str):
+def get_int_setting(db: Session, key: str, default: int) -> int:
+    value = get_setting(db, key, str(default))
+    if value is None:
+        # The same error int(None) raised before this helper existed.
+        raise TypeError(f"setting {key} has no value")
+    return int(value)
+
+
+def set_setting(db: Session, key: str, value: str) -> None:
     setting = db.query(models.Setting).filter(models.Setting.key == key).first()
     if setting:
         setting.value = str(value)
@@ -25,15 +33,15 @@ def set_setting(db: Session, key: str, value: str):
 THRESHOLD_DEFAULT = 5
 
 
-def get_admin_by_username(db: Session, username: str):
+def get_admin_by_username(db: Session, username: str) -> models.Admin | None:
     return db.query(models.Admin).filter(models.Admin.username == username).first()
 
 
-def get_all_admins(db: Session):
+def get_all_admins(db: Session) -> list[models.Admin]:
     return db.query(models.Admin).all()
 
 
-def create_admin(db: Session, username: str, password: str):
+def create_admin(db: Session, username: str, password: str) -> models.Admin:
     hashed_password = security.get_password_hash(password)
     admin = models.Admin(username=username, hashed_password=hashed_password)
     db.add(admin)
@@ -42,12 +50,14 @@ def create_admin(db: Session, username: str, password: str):
     return admin
 
 
-def set_admin_password(db: Session, admin: models.Admin, password: str):
+def set_admin_password(db: Session, admin: models.Admin, password: str) -> None:
     admin.hashed_password = security.get_password_hash(password)
     db.commit()
 
 
-def create_login_log(db: Session, ip_address: str, username: str, status: str, user_agent: str):
+def create_login_log(
+    db: Session, ip_address: str, username: str, status: str, user_agent: str
+) -> models.LoginLog:
     log = models.LoginLog(
         ip_address=ip_address, username=username, status=status, user_agent=user_agent
     )
@@ -57,7 +67,7 @@ def create_login_log(db: Session, ip_address: str, username: str, status: str, u
     return log
 
 
-def check_and_blacklist_ip(db: Session, ip_address: str):
+def check_and_blacklist_ip(db: Session, ip_address: str) -> bool:
     # Count failed attempts in the last hour
     time_limit = datetime.now(UTC) - timedelta(hours=1)
     failed_count = (
@@ -70,7 +80,7 @@ def check_and_blacklist_ip(db: Session, ip_address: str):
         .count()
     )
 
-    threshold = int(get_setting(db, "threshold", THRESHOLD_DEFAULT))
+    threshold = get_int_setting(db, "threshold", THRESHOLD_DEFAULT)
 
     if failed_count >= threshold:
         # Avoid creating duplicate blacklist items
@@ -102,7 +112,7 @@ def is_ip_blacklisted(db: Session, ip_address: str) -> bool:
     return False
 
 
-def reset_failed_attempts(db: Session, ip_address: str):
+def reset_failed_attempts(db: Session, ip_address: str) -> None:
     db.query(models.LoginLog).filter(
         models.LoginLog.ip_address == ip_address, models.LoginLog.status == "failed"
     ).delete()
