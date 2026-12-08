@@ -1,40 +1,21 @@
-"""Brute-force protection shared by every endpoint that checks a password."""
+"""Compatibility alias: app.guard is security_shield.modules.blacklist.application.guard.
 
-import logging
+Static type checkers read the public names from the star import; at run time the module
+object itself is registered, so identity, monkeypatching and the old names are unchanged.
+"""
 
-from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
+import sys
 
-from . import crud, network
-from .database import get_db
+from security_shield.infrastructure import network as network
+from security_shield.infrastructure.database import get_db as get_db
+from security_shield.infrastructure.persistence import crud as crud
+from security_shield.modules.blacklist.application import guard as _module
+from security_shield.modules.blacklist.application.guard import *  # noqa: F403  # shortcut: static names for type checkers
+from security_shield.modules.blacklist.application.guard import check_blacklist as check_blacklist
+from security_shield.modules.blacklist.application.guard import get_client_ip as get_client_ip
+from security_shield.modules.blacklist.application.guard import logger as logger
+from security_shield.modules.blacklist.application.guard import (
+    record_failed_attempt as record_failed_attempt,
+)
 
-logger = logging.getLogger(__name__)
-
-
-def get_client_ip(request: Request) -> str:
-    peer = request.client.host if request.client else "unknown"
-    return network.client_ip(
-        peer, request.headers.getlist("x-forwarded-for"), request.app.state.trusted_proxies
-    )
-
-
-def check_blacklist(request: Request, db: Session = Depends(get_db)) -> str:
-    ip_address = get_client_ip(request)
-    if crud.is_ip_blacklisted(db, ip_address):
-        logger.warning(f"Blocked IP attempted access: {ip_address}")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="IP address is permanently or temporarily blocked",
-        )
-    return ip_address
-
-
-def record_failed_attempt(
-    db: Session, ip_address: str, username: str, user_agent: str
-) -> int | None:
-    """Log a wrong password. Returns the threshold if this attempt got the address blocked."""
-    crud.create_login_log(db, ip_address, username, "failed", user_agent)
-    if not crud.check_and_blacklist_ip(db, ip_address):
-        return None
-    logger.critical(f"IP BLOCKED due to brute-force: {ip_address}")
-    return int(crud.get_setting(db, "threshold", crud.THRESHOLD_DEFAULT))
+sys.modules[__name__] = _module

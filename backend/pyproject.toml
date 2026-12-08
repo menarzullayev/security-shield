@@ -51,6 +51,7 @@ select = [
 "tests/**" = ["S101", "S105", "S106", "S107", "S603", "PT006", "PT018", "E501", "RUF005"]
 # shortcut: B008 is FastAPI's Depends() idiom in defaults; E501/E402/T201/DTZ005/RUF013/SIM117/
 # B904/F841/RUF005 are legacy findings of the app, fixed in later PRs (L3 move: PR2).
+"src/security_shield/**" = ["B008", "E501", "E402", "T201", "S603", "S105", "DTZ005", "RUF013", "SIM117", "B904", "F841", "RUF005"]
 "app/**" = ["B008", "E501", "E402", "T201", "S603", "S105", "DTZ005", "RUF013", "SIM117", "B904", "F841", "RUF005"]
 # shortcut: CLI scripts print to the terminal by design; B008 as app/**.
 "alembic/**" = ["E402"]
@@ -61,16 +62,7 @@ select = [
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["app", "tests", "alembic", "create_admin.py", "reset_password.py"]
-
-# shortcut: 219 legacy findings (untyped app, tests and migrations; 0007.6 temporary exception).
-# Remove per module while the L3 move (PR2) types them; src/security_shield stays strict.
-[[tool.mypy.overrides]]
-module = [
-    "app", "app.*", "conftest", "test_auth_tokens", "test_frontend_xss", "test_hardening",
-    "test_secrets", "alembic", "alembic.*", "env", "create_admin", "reset_password",
-]
-ignore_errors = true
+files = ["app", "src", "tests", "alembic", "create_admin.py", "reset_password.py"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib --strict-markers"

@@ -13,6 +13,7 @@ import os
 import sqlite3
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
@@ -30,7 +31,7 @@ def connect(path: str, mode: str) -> sqlite3.Connection:
     return sqlite3.connect(f"{file.as_uri()}?mode={mode}", uri=True)
 
 
-def admins_with_published_password(db: sqlite3.Connection) -> list:
+def admins_with_published_password(db: sqlite3.Connection) -> list[str]:
     rows = db.execute("SELECT username, hashed_password FROM admins ORDER BY id").fetchall()
     return [name for name, hashed in rows if passwords.verify_password(PUBLISHED_PASSWORD, hashed)]
 
@@ -48,7 +49,7 @@ def set_password(db: sqlite3.Connection, username: str, new_password: str) -> No
         sys.exit("No admin with that username; nothing changed")
 
 
-def main(argv=None) -> None:
+def main(argv: Any = None) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

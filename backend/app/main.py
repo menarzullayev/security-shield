@@ -1,64 +1,25 @@
-import logging
-import os
+"""Compatibility alias: app.main is security_shield.presentation.api.app.
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
+Static type checkers read the public names from the star import; at run time the module
+object itself is registered, so identity, monkeypatching and the old names are unchanged.
+"""
 
-from . import admin, bot, crud, network, schemas, security
-from .database import get_db
-from .guard import check_blacklist, record_failed_attempt
+import sys
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    filename=os.getenv("LOG_FILE", "app.log"),
+from security_shield.infrastructure import network as network
+from security_shield.infrastructure.database import get_db as get_db
+from security_shield.infrastructure.persistence import crud as crud
+from security_shield.modules.blacklist.application.guard import check_blacklist as check_blacklist
+from security_shield.modules.blacklist.application.guard import (
+    record_failed_attempt as record_failed_attempt,
 )
-logger = logging.getLogger(__name__)
+from security_shield.presentation.api import admin as admin
+from security_shield.presentation.api import app as _module
+from security_shield.presentation.api import schemas as schemas
+from security_shield.presentation.api.app import *  # noqa: F403  # shortcut: static names for type checkers
+from security_shield.presentation.api.app import app as app
+from security_shield.presentation.api.app import health_check as health_check
+from security_shield.presentation.api.app import logger as logger
+from security_shield.presentation.api.app import login as login
 
-app = FastAPI(title="Login Attack Detector API")
-
-app.include_router(admin.router)
-
-# The API takes bearer tokens, not cookies, so no origin needs credentialed requests.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=network.load_cors_origins(),
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
-)
-
-app.state.trusted_proxies = network.load_trusted_proxies()
-
-
-@app.post("/api/login", response_model=schemas.Token)
-def login(
-    login_data: schemas.LoginRequest,
-    request: Request,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
-    ip_address: str = Depends(check_blacklist),
-):
-    # Refused here, not in the schema, so that the attempt is still logged and counted.
-    username = login_data.username.encode(errors="replace").decode()
-    acceptable = username == login_data.username and len(username) <= schemas.MAX_USERNAME_CHARS
-    username = username[: schemas.MAX_USERNAME_CHARS]
-    admin = crud.get_admin_by_username(db, username=username) if acceptable else None
-    user_agent = request.headers.get("user-agent", "Unknown")
-
-    if not admin or not security.verify_password(login_data.password, admin.hashed_password):
-        blocked_at = record_failed_attempt(db, ip_address, username, user_agent)
-        if blocked_at is not None:
-            background_tasks.add_task(bot.send_telegram_alert, ip_address, blocked_at)
-        raise HTTPException(status_code=401, detail="Incorrect username or password")
-
-    crud.create_login_log(db, ip_address, username, "success", user_agent)
-    crud.reset_failed_attempts(db, ip_address)
-    access_token = security.create_access_token(data={"sub": admin.username})
-    return {"access_token": access_token, "token_type": "bearer"}
-
-
-@app.get("/api/health")
-def health_check():
-    return {"status": "ok"}
+sys.modules[__name__] = _module

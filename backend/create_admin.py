@@ -24,7 +24,7 @@ def read_password() -> str:
     return password
 
 
-def main():
+def main() -> None:
     db = SessionLocal()
     try:
         if crud.get_admin_by_username(db, "admin"):

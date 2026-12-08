@@ -1,29 +1,18 @@
-from pydantic import BaseModel
+"""Compatibility alias: app.schemas is security_shield.presentation.api.schemas.
 
-MAX_USERNAME_CHARS = 64
+Static type checkers read the public names from the star import; at run time the module
+object itself is registered, so identity, monkeypatching and the old names are unchanged.
+"""
 
+import sys
 
-class LoginRequest(BaseModel):
-    username: str
-    password: str
+from security_shield.presentation.api import schemas as _module
+from security_shield.presentation.api.schemas import *  # noqa: F403  # shortcut: static names for type checkers
+from security_shield.presentation.api.schemas import MAX_USERNAME_CHARS as MAX_USERNAME_CHARS
+from security_shield.presentation.api.schemas import AdminCreate as AdminCreate
+from security_shield.presentation.api.schemas import LoginRequest as LoginRequest
+from security_shield.presentation.api.schemas import PasswordChange as PasswordChange
+from security_shield.presentation.api.schemas import SettingsUpdate as SettingsUpdate
+from security_shield.presentation.api.schemas import Token as Token
 
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str
-
-
-class AdminCreate(BaseModel):
-    username: str
-    password: str
-
-
-class PasswordChange(BaseModel):
-    current_password: str
-    new_password: str
-
-
-class SettingsUpdate(BaseModel):
-    threshold: int | None = None
-    telegram_bot_token: str | None = None
-    telegram_chat_id: str | None = None
+sys.modules[__name__] = _module

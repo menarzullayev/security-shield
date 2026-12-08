@@ -1,42 +1,17 @@
-from sqlalchemy import Boolean, Column, DateTime, Integer, String
-from sqlalchemy.sql import func
+"""Compatibility alias: app.models is security_shield.infrastructure.persistence.models.
 
-from .database import Base
+Static type checkers read the public names from the star import; at run time the module
+object itself is registered, so identity, monkeypatching and the old names are unchanged.
+"""
 
+import sys
 
-class Admin(Base):
-    __tablename__ = "admins"
+from security_shield.infrastructure.database import Base as Base
+from security_shield.infrastructure.persistence import models as _module
+from security_shield.infrastructure.persistence.models import *  # noqa: F403  # shortcut: static names for type checkers
+from security_shield.infrastructure.persistence.models import Admin as Admin
+from security_shield.infrastructure.persistence.models import Blacklist as Blacklist
+from security_shield.infrastructure.persistence.models import LoginLog as LoginLog
+from security_shield.infrastructure.persistence.models import Setting as Setting
 
-    id = Column(Integer, primary_key=True, index=True)
-    username = Column(String, unique=True, index=True)
-    hashed_password = Column(String)
-    is_active = Column(Boolean, default=True)
-
-
-class LoginLog(Base):
-    __tablename__ = "login_logs"
-
-    id = Column(Integer, primary_key=True, index=True)
-    ip_address = Column(String, index=True)
-    username = Column(String, nullable=True)
-    status = Column(String)  # 'success' or 'failed'
-    timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    user_agent = Column(String, nullable=True)
-
-
-class Blacklist(Base):
-    __tablename__ = "blacklist"
-
-    id = Column(Integer, primary_key=True, index=True)
-    ip_address = Column(String, unique=True, index=True)
-    reason = Column(String, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    expires_at = Column(DateTime(timezone=True), nullable=True)
-
-
-class Setting(Base):
-    __tablename__ = "settings"
-
-    id = Column(Integer, primary_key=True, index=True)
-    key = Column(String, unique=True, index=True)
-    value = Column(String, nullable=True)
+sys.modules[__name__] = _module

@@ -4,6 +4,7 @@ import base64
 import json
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from app import admin, security
@@ -15,7 +16,7 @@ class _Admin:
 
 
 @pytest.fixture(autouse=True)
-def _fake_admin_table(monkeypatch):
+def _fake_admin_table(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         admin.crud,
         "get_admin_by_username",
@@ -31,7 +32,7 @@ def _unb64(part: str) -> bytes:
     return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
 
 
-def _forge(payload: dict, key: str, alg: str = "HS256") -> str:
+def _forge(payload: dict[str, Any], key: str, alg: str = "HS256") -> str:
     """Sign with the standard library, so the test does not depend on the library under test."""
     import hashlib
     import hmac
@@ -48,7 +49,7 @@ def _forge(payload: dict, key: str, alg: str = "HS256") -> str:
 
 def _rejected(token: str) -> None:
     with pytest.raises(HTTPException) as err:
-        admin.get_current_admin(token=token, db=None)
+        admin.get_current_admin(token=token, db=None)  # type: ignore[arg-type]  # no session: token only
     assert err.value.status_code == 401
     assert err.value.headers == {"WWW-Authenticate": "Bearer"}
     assert err.value.detail == "Could not validate credentials"
@@ -58,7 +59,7 @@ def _later() -> int:
     return int(time.time()) + 600
 
 
-def test_issued_token_shape():
+def test_issued_token_shape() -> None:
     before = datetime.now(UTC)
     token = security.create_access_token({"sub": "root", "role": "x"})
     assert isinstance(token, str)
@@ -72,27 +73,28 @@ def test_issued_token_shape():
     assert abs(claims["exp"] - expected) <= 2
 
 
-def test_input_dict_is_not_mutated():
+def test_input_dict_is_not_mutated() -> None:
     data = {"sub": "root"}
     security.create_access_token(data)
     assert data == {"sub": "root"}
 
 
-def test_issued_token_is_accepted():
+def test_issued_token_is_accepted() -> None:
     token = security.create_access_token({"sub": "root"})
-    assert admin.get_current_admin(token=token, db=None).username == "root"
+    assert admin.get_current_admin(token=token, db=None)  # type: ignore[arg-type]  # no session: token only.username == "root"
 
 
-def test_token_signed_elsewhere_with_the_same_key_is_accepted():
+def test_token_signed_elsewhere_with_the_same_key_is_accepted() -> None:
     # tokens issued before the deploy must stay valid after it
     token = _forge({"sub": "root", "exp": _later()}, security.SECRET_KEY)
-    assert admin.get_current_admin(token=token, db=None).username == "root"
+    assert admin.get_current_admin(token=token, db=None)  # type: ignore[arg-type]  # no session: token only.username == "root"
 
 
-def test_token_without_exp_is_accepted():
+def test_token_without_exp_is_accepted() -> None:
     assert (
         admin.get_current_admin(
-            token=_forge({"sub": "root"}, security.SECRET_KEY), db=None
+            token=_forge({"sub": "root"}, security.SECRET_KEY),
+            db=None,  # type: ignore[arg-type]  # no session: token only
         ).username
         == "root"
     )
@@ -110,33 +112,33 @@ def test_token_without_exp_is_accepted():
         {"sub": "root", "nbf": 4_000_000_000},
     ],
 )
-def test_bad_claims_are_rejected(payload):
+def test_bad_claims_are_rejected(payload: Any) -> None:
     _rejected(_forge(payload, security.SECRET_KEY))
 
 
-def test_wrong_key_is_rejected():
+def test_wrong_key_is_rejected() -> None:
     _rejected(_forge({"sub": "root", "exp": _later()}, "another-key-" * 4))
 
 
-def test_unsigned_token_is_rejected():
+def test_unsigned_token_is_rejected() -> None:
     _rejected(_forge({"sub": "root", "exp": _later()}, "", alg="none"))
 
 
-def test_other_hmac_algorithm_is_rejected():
+def test_other_hmac_algorithm_is_rejected() -> None:
     _rejected(_forge({"sub": "root", "exp": _later()}, security.SECRET_KEY, alg="HS512"))
 
 
-def test_tampered_payload_is_rejected():
+def test_tampered_payload_is_rejected() -> None:
     head, _body, sig = security.create_access_token({"sub": "ghost"}).split(".")
     _rejected(f"{head}.{_b64(json.dumps({'sub': 'root'}).encode())}.{sig}")
 
 
 @pytest.mark.parametrize("token", ["", "abc", "a.b.c", "...."])
-def test_garbage_is_rejected(token):
+def test_garbage_is_rejected(token: Any) -> None:
     _rejected(token)
 
 
-def test_password_hash_round_trip():
+def test_password_hash_round_trip() -> None:
     hashed = security.get_password_hash("correct horse")
     assert hashed.startswith("$2")
     assert security.verify_password("correct horse", hashed)
