@@ -14,6 +14,8 @@ docker compose exec backend python create_admin.py   # first install only; promp
 
 - Panel: http://localhost (port 80). API: http://localhost:8000 (`/api/health`).
 - Data (database and log) is in `./backend_data`. The code comes from the image.
+- The backend runs as uid 10001. On a Linux host give it the data folder once:
+  `sudo chown -R 10001:10001 backend_data`.
 - Deployment details and upgrades: [DEPLOY.md](DEPLOY.md).
 
 ## Develop
