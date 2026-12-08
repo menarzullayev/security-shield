@@ -15,7 +15,5 @@ jobs:
       # The uv project lives in backend/.
       working-directory: backend
       coverage-source: "src"
-      # Tier-A documents arrive with the docs pull request.
-      required-files: false
       # No .ftl catalogues until the Fluent pull request.
       fluent-check: false

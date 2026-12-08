@@ -27,3 +27,8 @@ dist/
 
 # compose data directory
 backend_data/
+
+# Only sops-encrypted files are committed from secrets/.
+secrets/*
+!secrets/*.enc.*
+*.agekey
