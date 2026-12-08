@@ -3,9 +3,9 @@ name = "security-shield-backend"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "fastapi==0.165.0",
-    "uvicorn[standard]==0.55.0",
-    "sqlalchemy==2.1.9",
+    "fastapi>=0.165.2,<0.166",
+    "uvicorn[standard]>=0.56.0,<0.57",
+    "sqlalchemy>=2.1.10,<3",
     "alembic==1.20.1",
     "passlib[bcrypt]==1.9.5",
     "PyJWT==2.15.1",
@@ -18,7 +18,7 @@ dependencies = [
     "bcrypt==3.2.0",
     # Central policy pins: Fluent messages, error reporting, structured logs.
     "fluent.runtime==0.4.0",
-    "sentry-sdk==3.0.1",
+    "sentry-sdk>=3.0.2,<4",
     "structlog==26.1.0",
     "prometheus-client==0.26.0",
 ]
