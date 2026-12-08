@@ -2,6 +2,7 @@ from datetime import datetime
 
 import aiohttp
 
+from security_shield.i18n import t
 from security_shield.infrastructure.database import SessionLocal
 from security_shield.infrastructure.persistence.crud import get_setting
 
@@ -15,12 +16,11 @@ async def send_telegram_alert(ip_address: str, fail_limit: int) -> None:
     if not token or not chat_id or token == "YOUR_BOT_TOKEN_HERE":
         return
 
-    text = (
-        f"🚨 <b>DIQQAT: Brute-Force Hujumi!</b> 🚨\n\n"
-        f"🌐 <b>Bloklangan IP:</b> <code>{ip_address}</code>\n"
-        f"🛡 <b>Qoida (Threshold):</b> >{fail_limit} xato urinishlar\n"
-        f"⏱ <b>Vaqt:</b> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-        f"🔒 <b>Holat:</b> IP manzil mudofa devori orqali bloklandi."
+    text = t(
+        "alert-bruteforce",
+        ip=ip_address,
+        limit=str(fail_limit),
+        time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     )
 
     api_url = f"https://api.telegram.org/bot{token}/sendMessage"

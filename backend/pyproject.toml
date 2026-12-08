@@ -16,6 +16,10 @@ dependencies = [
 
     # passlib needs this old line
     "bcrypt==3.2.0",
+    # Central policy pins: Fluent messages, error reporting, structured logs.
+    "fluent.runtime==0.4.0",
+    "sentry-sdk==3.0.1",
+    "structlog==26.1.0",
 ]
 
 [dependency-groups]

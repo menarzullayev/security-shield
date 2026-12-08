@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from security_shield.infrastructure import network
 from security_shield.infrastructure import telegram as bot
 from security_shield.infrastructure.database import get_db
+from security_shield.infrastructure.observability.wiring import lifespan
 from security_shield.infrastructure.persistence import crud
 from security_shield.modules.auth.application import tokens as security
 from security_shield.modules.blacklist.application.guard import (
@@ -23,7 +24,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Login Attack Detector API")
+app = FastAPI(title="Login Attack Detector API", lifespan=lifespan)
 
 app.include_router(admin.router)
 
