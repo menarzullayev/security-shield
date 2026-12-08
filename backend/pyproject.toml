@@ -127,3 +127,8 @@ DEP002 = [
     "python-multipart",  # FastAPI loads it to parse form data
     "bcrypt",  # passlib backend; pinned to the line passlib supports
 ]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
