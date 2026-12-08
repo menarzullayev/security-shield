@@ -4,6 +4,7 @@ Only the `app` names are used, so the same file runs on the pre-L3 tree (origin/
 """
 
 import asyncio
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 
@@ -156,3 +157,23 @@ def test_alert_message_carries_address_and_limit(
     assert sent["json"]["chat_id"] == "42"
     assert "1.2.3.4" in sent["json"]["text"]
     assert ">5 xato" in sent["json"]["text"]
+
+
+def test_alert_text_is_the_original_text(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    crud.set_setting(db, "telegram_bot_token", "123:TOKEN")
+    crud.set_setting(db, "telegram_chat_id", "42")
+    monkeypatch.setattr(bot, "SessionLocal", lambda: db)
+    monkeypatch.setattr(aiohttp, "ClientSession", FakeSession)
+    FakeSession.posted.clear()
+    asyncio.run(bot.send_telegram_alert("1.2.3.4", 5))
+    text = FakeSession.posted[0]["json"]["text"]
+    stamp = re.search(r"Vaqt:</b> (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\n", text)
+    assert stamp is not None
+    expected = (
+        "🚨 <b>DIQQAT: Brute-Force Hujumi!</b> 🚨\n\n"
+        "🌐 <b>Bloklangan IP:</b> <code>1.2.3.4</code>\n"
+        "🛡 <b>Qoida (Threshold):</b> >5 xato urinishlar\n"
+        f"⏱ <b>Vaqt:</b> {stamp.group(1)}\n"
+        "🔒 <b>Holat:</b> IP manzil mudofa devori orqali bloklandi."
+    )
+    assert text == expected
