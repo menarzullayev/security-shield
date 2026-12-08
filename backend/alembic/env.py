@@ -23,7 +23,9 @@ from dotenv import load_dotenv
 load_dotenv()
 config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL", "sqlite:///./sql_app.db"))
 
-from app.models import Base
+# Importing the persistence package registers every table on Base (models are not re-exported).
+from security_shield.infrastructure.database import Base
+from security_shield.infrastructure.persistence import models  # noqa: F401
 
 target_metadata = Base.metadata
 

@@ -1,29 +1,7 @@
-from pydantic import BaseModel
+"""Compatibility alias: app.schemas is security_shield.presentation.api.schemas."""
 
-MAX_USERNAME_CHARS = 64
+import sys
 
+from security_shield.presentation.api import schemas as _module
 
-class LoginRequest(BaseModel):
-    username: str
-    password: str
-
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str
-
-
-class AdminCreate(BaseModel):
-    username: str
-    password: str
-
-
-class PasswordChange(BaseModel):
-    current_password: str
-    new_password: str
-
-
-class SettingsUpdate(BaseModel):
-    threshold: int | None = None
-    telegram_bot_token: str | None = None
-    telegram_chat_id: str | None = None
+sys.modules[__name__] = _module
