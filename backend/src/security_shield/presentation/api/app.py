@@ -1,5 +1,7 @@
 import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from security_shield.infrastructure import network
 from security_shield.infrastructure import telegram as bot
-from security_shield.infrastructure.database import get_db
+from security_shield.infrastructure.database import SessionLocal, get_db
 from security_shield.infrastructure.observability.wiring import lifespan
 from security_shield.infrastructure.persistence import crud
+from security_shield.infrastructure.persistence.published import check_no_published_passwords
 from security_shield.modules.auth.application import tokens as security
 from security_shield.modules.blacklist.application.guard import (
     check_blacklist,
@@ -24,7 +27,17 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Login Attack Detector API", lifespan=lifespan)
+
+@asynccontextmanager
+async def startup(app_: FastAPI) -> AsyncIterator[None]:
+    # Refuse to start while an admin still has the published default password.
+    with SessionLocal() as db:
+        check_no_published_passwords(db)
+    async with lifespan(app_):
+        yield
+
+
+app = FastAPI(title="Login Attack Detector API", lifespan=startup)
 
 app.include_router(admin.router)
 
