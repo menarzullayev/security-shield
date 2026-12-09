@@ -1,5 +1,6 @@
 """Logging template (decisions 0008.75-0008.80): JSON, masking, context, LOG_LEVEL fallback."""
 
+import asyncio
 import io
 import json
 import logging
@@ -120,7 +121,11 @@ def test_unknown_log_level_falls_back_to_info_with_one_warning() -> None:
     assert warned[0]["level"] == "warning"
 
 
-async def test_asgi_middleware_binds_request_id() -> None:
+def test_asgi_middleware_binds_request_id() -> None:
+    asyncio.run(_asgi_middleware_check())
+
+
+async def _asgi_middleware_check() -> None:
     seen: dict[str, Any] = {}
     sent: list[MutableMapping[str, Any]] = []
 
