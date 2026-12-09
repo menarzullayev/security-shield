@@ -7,7 +7,7 @@ dependencies = [
     "uvicorn[standard]>=0.56.0,<0.57",
     "sqlalchemy>=2.1.10,<3",
     "alembic==1.20.1",
-    "passlib[bcrypt]==1.9.5",
+    "passlib[bcrypt]==1.9.6",
     "PyJWT==2.15.1",
     "python-multipart==0.0.34",
     "pydantic[email]==2.14.4",
@@ -15,7 +15,7 @@ dependencies = [
     "python-dotenv==1.2.4",
 
     # passlib needs this old line
-    "bcrypt==3.2.0",
+    "bcrypt==5.1.0",
     # Central policy pins: Fluent messages, error reporting, structured logs.
     "fluent.runtime==0.4.0",
     "sentry-sdk>=3.0.2,<4",
