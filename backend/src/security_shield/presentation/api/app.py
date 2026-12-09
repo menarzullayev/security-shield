@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from security_shield.infrastructure import network
 from security_shield.infrastructure import telegram as bot
 from security_shield.infrastructure.database import SessionLocal, get_db
+from security_shield.infrastructure.observability.context_asgi import RequestLogContext
 from security_shield.infrastructure.observability.wiring import lifespan
 from security_shield.infrastructure.persistence import crud
 from security_shield.infrastructure.persistence.published import check_no_published_passwords
@@ -38,6 +39,7 @@ async def startup(app_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Login Attack Detector API", lifespan=startup)
+app.add_middleware(RequestLogContext)
 
 app.include_router(admin.router)
 
