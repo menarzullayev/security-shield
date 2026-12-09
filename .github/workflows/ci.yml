@@ -24,5 +24,3 @@ jobs:
       # The uv project lives in backend/.
       working-directory: backend
       coverage-source: "src"
-      # No .ftl catalogues until the Fluent pull request.
-      fluent-check: false
