@@ -12,7 +12,6 @@ from security_shield.modules.auth.domain.passwords import MAX_PASSWORD_BYTES as 
 from security_shield.modules.auth.domain.passwords import MIN_PASSWORD_CHARS as MIN_PASSWORD_CHARS
 from security_shield.modules.auth.domain.passwords import get_password_hash as get_password_hash
 from security_shield.modules.auth.domain.passwords import password_problem as password_problem
-from security_shield.modules.auth.domain.passwords import pwd_context as pwd_context
 from security_shield.modules.auth.domain.passwords import verify_password as verify_password
 
 sys.modules[__name__] = _module

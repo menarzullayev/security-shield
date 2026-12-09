@@ -43,7 +43,7 @@ docker compose exec backend python reset_password.py --db /data/sql_app.db USERN
 ```
 
 For a local database, run these in the `backend` folder (Windows PowerShell). Use a fresh
-virtualenv: an old one with `passlib` 1.7.4 and a current `bcrypt` cannot check passwords.
+virtualenv: `uv sync --frozen` installs the pinned set; an old virtualenv may still hold `passlib`, which this version no longer uses.
 
 ```powershell
 uv sync --frozen
