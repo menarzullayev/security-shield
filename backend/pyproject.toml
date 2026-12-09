@@ -73,6 +73,9 @@ python_version = "3.14"
 strict = true
 files = ["app", "src", "tests", "alembic", "create_admin.py", "reset_password.py"]
 
+[tool.tg-standard]
+logging = "security_shield.infrastructure.observability.logging_setup:configure_logging"
+
 [tool.pytest.ini_options]
 timeout = 60
 addopts = "-ra --import-mode=importlib --strict-markers"
