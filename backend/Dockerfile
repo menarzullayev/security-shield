@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Defaults write the SQLite file and app.log into /app; compose points both at /data.
 RUN useradd --system --uid 10001 --create-home app && mkdir /data && chown app /data
